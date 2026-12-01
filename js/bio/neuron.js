@@ -25,6 +25,6 @@ export function phaseAt(t, kick) {
   if (t < 0.3) return 'Stimulus reaches threshold';
   if (t < 1) return 'Depolarisation: Na⁺ rushes in';
   if (t < 2) return 'Repolarisation: K⁺ flows out';
-  if (t < 4) return 'Hyperpolarisation, then reset by the Na⁺/K⁺ pump';
+  if (t < 4) return 'Hyperpolarisation: K⁺ channels close slowly, then back to rest';
   return 'Resting';
 }

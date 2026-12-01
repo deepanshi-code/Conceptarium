@@ -15,7 +15,7 @@ export function mountThreePhase(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Three-Phase &amp; Motors</h2>
-      <p class="lede">Power stations send AC on <b>three wires</b>, each 120° out of step. Fed into three coils spaced 120° apart, the three pulsing fields add up to <b>one field that rotates</b> at constant strength. An induction motor's rotor simply chases it. That's why most factory machines, pumps and fans run on three-phase.</p>
+      <p class="lede">Power stations send AC on <b>three wires</b>, each 120° out of step. Fed into three coils spaced 120° apart, the three pulsing fields add up to <b>one field that rotates</b> at constant strength. An induction motor’s rotor simply chases it. That’s why most factory machines, pumps and fans run on three-phase.</p>
 
       <label class="slider-row wide"><span>Frequency</span><input type="range" min="0.1" max="1.5" step="0.05" value="0.4" data-f><output data-f-out>0.4 Hz (slowed)</output></label>
       <fieldset class="toggles"><legend>Phases connected</legend>
@@ -105,16 +105,21 @@ export function mountThreePhase(root) {
     trail.visible = count === 3;
     // The rotor accelerates towards the field's speed when the field rotates; a pulsing field gives no steady torque.
     const sync = state.f * 2 * Math.PI;
-    const target = count >= 2 ? sync * 0.95 : 0; // two phases still rotate (unevenly); one phase can't start a motor
+    // Two phases still rotate (unevenly). One phase can't START a motor, but a pulsing field is two equal
+    // counter-rotating fields, so a rotor already turning keeps going with more slip (single-phasing).
+    const running = sync > 0 && state.rotorSpeed > 0.2 * sync;
+    const target = count >= 2 ? sync * 0.95 : (count === 1 && running ? sync * 0.85 : 0);
     state.rotorSpeed += (target - state.rotorSpeed) * Math.min(1, dt * 0.8);
     state.rotorAngle += state.rotorSpeed * dt;
     rotor.rotation.y = state.rotorAngle;
     const row = (k, v) => `<div class="row-between"><span>${k}</span><strong>${v}</strong></div>`;
-    $('[data-out]').innerHTML = row('Total field strength', `${formatNumber(field.magnitude, 2)} × one coil's peak`) + row('Field direction', `${Math.round(((field.angle * 180) / Math.PI + 360) % 360)}°`) + row('Rotor speed', `${formatNumber((state.rotorSpeed / (sync || 1)) * 100, 0)}% of the field`);
+    $('[data-out]').innerHTML = row('Total field strength', `${formatNumber(field.magnitude, 2)} × one coil’s peak`) + row('Field direction', `${Math.round(((field.angle * 180) / Math.PI + 360) % 360)}°`) + row('Rotor speed', `${formatNumber((state.rotorSpeed / (sync || 1)) * 100, 0)}% of the field`);
     $('[data-msg]').innerHTML = count === 3
       ? 'All three phases: the white arrow keeps the <b>same length</b> (1.5×) and spins smoothly. The rotor follows slightly slower (<b>slip</b>): that difference is what induces current in the rotor bars.'
       : count === 2 ? 'Two phases: the field still turns, but its strength wobbles. Motors run rough and can overheat.'
-        : count === 1 ? 'One phase: the field only <b>pulses back and forth</b> along one line, it doesn\'t rotate. A single-phase motor needs a trick (a starting capacitor) to begin turning.'
+        : count === 1 ? (running
+          ? 'One phase: the field only <b>pulses</b>. A motor that is already turning keeps running (<b>single-phasing</b>) with more slip and less torque, but draws extra current and overheats, so protection relays trip it.'
+          : 'One phase: the field only pulses, so a motor at rest cannot start. A single-phase motor needs a starting capacitor or auxiliary winding.')
           : 'No current, no field.';
     drawGraph();
   });

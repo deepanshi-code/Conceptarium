@@ -78,7 +78,7 @@ export const heapTab = {
         ${stat('Items', n)}
         ${stat('Height', n ? Math.floor(Math.log2(n)) + 1 : 0)}
         ${stat('Max (root)', n ? h.items[0].value : '-')}
-        <p class="hint">parent(i) = ⌊(i−1)/2⌋ · left(i) = 2i+1 · right(i) = 2i+2. Insert and extract-max are O(log n), reading the max is O(1). Heaps power priority queues, Dijkstra's algorithm and heapsort.</p>`);
+        <p class="hint">parent(i) = ⌊(i−1)/2⌋ · left(i) = 2i+1 · right(i) = 2i+2. Insert and extract-max are O(log n), reading the max is O(1). Heaps power priority queues, Dijkstra’s algorithm and heapsort.</p>`);
     }
 
     const startFrames = heap.build(h, [35, 80, 20, 65, 50, 10, 90]);

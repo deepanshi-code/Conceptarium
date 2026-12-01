@@ -103,7 +103,7 @@ export function mountStressStrain(root) {
     drawGraph(e, state.broken ? null : s);
     const row = (k, v) => `<div class="row-between"><span>${k}</span><strong>${v}</strong></div>`;
     $('[data-out]').innerHTML = [
-      row("Young's modulus E", `${m.E} GPa`),
+      row("Young’s modulus E", `${m.E} GPa`),
       row('Yield strength', m.yield ? `${m.yield} MPa` : 'none (brittle)'),
       row('Ultimate tensile strength', `${m.uts} MPa`),
       row('Elongation at break', `${formatNumber(m.ef * 100, 1)}%`),

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage, makeLabel } from '../stage.js';
 import { SUBSTANCES, pH, titrationPH, indicatorColor } from '../chem/acidbase.js';
 import { html, formatNumber } from '../ui.js';
+import { sci } from '../format.js';
 
 const IONS = 40;
 const VA = 25; // mL of 0.1 M HCl in the flask
@@ -89,7 +90,7 @@ export function mountAcidBase(root) {
       const strongWeak = s.kind.startsWith('weak') ? ` It is <b>weak</b>: only some molecules split into ions, so the pH is closer to 7 than a strong ${s.kind.endsWith('acid') ? 'acid' : 'base'} at the same concentration (${s.kind.endsWith('acid') ? pH('HCl', state.c).toFixed(2) : pH('NaOH', state.c).toFixed(2)}).` : '';
       $('[data-msg]').innerHTML = s.kind === 'neutral'
         ? 'Pure water: [H⁺] = [OH⁻] = 1 × 10⁻⁷ mol/L, so pH 7, however much water you have.'
-        : `[H⁺] = ${hConc.toExponential(1)} mol/L.${strongWeak} Dilute it 10× and the pH moves by ${s.kind.startsWith('strong') ? 'about 1' : 'about ½'}.`;
+        : `[H⁺] = ${sci(hConc, 2)} mol/L.${strongWeak} Dilute it 10× and the pH moves by ${s.kind.startsWith('strong') ? 'about 1' : 'about ½'}.`;
     } else {
       const eq = Math.abs(state.vb - VA) < 0.05;
       $('[data-msg]').innerHTML = eq ? '<b>Equivalence point</b>: all the HCl has been neutralised. HCl + NaOH → NaCl + H₂O, pH 7.'
@@ -120,7 +121,7 @@ export function mountAcidBase(root) {
   $('[data-sub]').addEventListener('change', (e) => { state.sub = e.target.value; update(); });
   $('[data-c]').addEventListener('input', (e) => {
     state.c = 10 ** Number(e.target.value);
-    $('[data-c-out]').textContent = state.c >= 0.01 ? `${formatNumber(state.c, 3)} M` : `${state.c.toExponential(0)} M`;
+    $('[data-c-out]').textContent = state.c >= 0.01 ? `${formatNumber(state.c, 3)} M` : `${String(+state.c.toPrecision(3))} M`;
     update();
   });
   $('[data-vb]').addEventListener('input', (e) => {

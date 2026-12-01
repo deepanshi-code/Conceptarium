@@ -15,7 +15,7 @@ export function mountFluid(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Fluid Flow: Venturi</h2>
-      <p class="lede">Water can't pile up, so the same volume per second passes every section: <b>A₁v₁ = A₂v₂</b> (continuity). Narrow the pipe and the water speeds up. Faster water has <b>lower pressure</b> (Bernoulli: p + ½ρv² stays constant). The tubes on top show the pressure as water height.</p>
+      <p class="lede">Water can’t pile up, so the same volume per second passes every section: <b>A₁v₁ = A₂v₂</b> (continuity). Narrow the pipe and the water speeds up. Faster water has <b>lower pressure</b> (Bernoulli: p + ½ρv² stays constant). The tubes on top show the pressure as water height.</p>
 
       <label class="slider-row wide"><span>Flow rate Q</span><input type="range" min="2" max="20" step="1" value="10" data-Q><output data-Q-out>10 L/s</output></label>
       <label class="slider-row wide"><span>Throat size</span><input type="range" min="0.3" max="1" step="0.05" value="0.5" data-ratio><output data-ratio-out>50%</output></label>
@@ -68,8 +68,11 @@ export function mountFluid(root) {
     columns.length = 0;
     const scale = 1.2; // world units per metre of head (exaggerated)
     [[-LEN * 0.35, 0], [0, r.dh]].forEach(([x, drop], k) => {
-      const height = Math.max(0.05, P_BASE - drop * scale);
+      // Measure every column from the pipe axis (y = 0), so the wide pipe's water top sits at R1 + P_BASE and
+      // only the pressure drop lowers the throat's. Measuring from the (lower) throat wall would add a false drop.
       const yBase = radiusAt(x, r2);
+      const top = R1 + P_BASE - drop * scale;
+      const height = Math.max(0.05, top - yBase);
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.6, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
       tube.position.set(x, yBase + 1.8, 0);
       const water = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, height, 16), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.8 }));
@@ -77,7 +80,7 @@ export function mountFluid(root) {
       group.add(tube, water, makeLabel(k ? 'throat' : 'wide pipe', new THREE.Vector3(x, -1.3, 0), 0x9b98c4, 'chart-label'));
       columns.push(water);
     });
-    if (P_BASE - r.dh * scale < 0.05) group.add(makeLabel('pressure off the scale!', new THREE.Vector3(0, 0.9, 0), 0xff6b8b, 'chart-label'));
+    if (R1 + P_BASE - r.dh * scale < r2 + 0.05) group.add(makeLabel('pressure off the scale!', new THREE.Vector3(0, 0.9, 0), 0xff6b8b, 'chart-label'));
     const row = (k, v) => `<div class="row-between"><span>${k}</span><strong>${v}</strong></div>`;
     $('[data-out]').innerHTML = [
       row('Area ratio A₁ / A₂', formatNumber(area(0.1) / area(0.1 * state.ratio), 2)),
@@ -85,7 +88,7 @@ export function mountFluid(root) {
       row('Speed in throat v₂', `${formatNumber(r.v2, 2)} m/s`),
       row('Pressure drop Δp', `${formatNumber(r.dp / 1000, 2)} kPa (${formatNumber(r.dh * 100, 1)} cm of water)`),
     ].join('');
-    $('[data-msg]').innerHTML = `Half the diameter = a quarter of the area = <b>4×</b> the speed. Speed goes up ${formatNumber(r.v2 / r.v1, 1)}×, so the pressure drops: the throat's water column is lower. Used in Venturi flow meters, carburettors and spray nozzles.`;
+    $('[data-msg]').innerHTML = `Half the diameter = a quarter of the area = <b>4×</b> the speed. Speed goes up ${formatNumber(r.v2 / r.v1, 1)}×, so the pressure drops: the throat’s water column is lower. Used in Venturi flow meters, carburettors and spray nozzles.`;
   }
 
   const bind = (sel, key, fmt) => $(sel).addEventListener('input', (e) => {

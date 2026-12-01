@@ -14,7 +14,7 @@ export function mountPeriodic(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Periodic Trends</h2>
-      <p class="lede">The periodic table is ordered by atomic number, and properties repeat in a pattern. Here each element's <b>bar height</b> is a property, so you can see the trends: what happens <b>across</b> a period (left → right) and <b>down</b> a group (top → bottom).</p>
+      <p class="lede">The periodic table is ordered by atomic number, and properties repeat in a pattern. Here each element’s <b>bar height</b> is a property, so you can see the trends: what happens <b>across</b> a period (left → right) and <b>down</b> a group (top → bottom).</p>
 
       <div class="tabs" data-props>${Object.entries(PROPERTIES).map(([k, p]) => `<button data-prop="${k}">${p.name}</button>`).join('')}</div>
       <div class="segmented" role="radiogroup">
@@ -29,8 +29,11 @@ export function mountPeriodic(root) {
   `;
 
   const $ = (sel) => root.querySelector(sel);
-  const stage = createStage($('[data-viewport]'), { cameraPosition: [0, 11, 9], axes: false, grid: false });
-  stage.controls.target.set(0, 0, 0.6);
+  const stage = createStage($('[data-viewport]'), { cameraPosition: [0, 13, 6], axes: false, grid: false });
+  // A steep (but not top-down) default view: from lower down, the tall front bars (K, Ca) lift their labels onto the
+  // rows behind and diagonal neighbours (H/Be, Mg/H, Cl/Ar) overlap. From here every symbol sits on its own cell
+  // and the bar heights still read as hills and valleys; students can orbit lower to compare heights.
+  stage.controls.target.set(0, 0.6, 0.6);
   const group = new THREE.Group();
   stage.scene.add(group);
   const state = { prop: 'radius', color: 'value', bars: [], selected: null };
@@ -52,7 +55,9 @@ export function mountPeriodic(root) {
       bar.geometry.translate(0, h / 2, 0);
       bar.position.copy(pos(e));
       bar.userData = { e, color: color.getHex() };
-      bar.add(makeLabel(e.symbol, new THREE.Vector3(0, h + 0.18, 0), 0xffffff, 'idx-label base'));
+      const sym = makeLabel(e.symbol, new THREE.Vector3(0, h + 0.08, 0), 0xffffff, 'idx-label base');
+      sym.element.style.textShadow = '0 1px 3px #000'; // readable over the neighbouring bars
+      bar.add(sym);
       group.add(bar);
       return bar;
     });
@@ -60,7 +65,15 @@ export function mountPeriodic(root) {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -0.01, 0);
     group.add(floor);
-    for (let per = 1; per <= 4; per++) group.add(makeLabel(`period ${per}`, new THREE.Vector3(-9.6 * CELL - 0.4, 0, (per - 2.5) * CELL * 1.25), 0x8a8fb8, 'idx-label'));
+    // Period labels sit clear of the tall group 1 and 2 columns (K, Ca), in the --muted colour for contrast.
+    // Styled here rather than in .idx-label, which many other views share.
+    for (let per = 1; per <= 4; per++) {
+      const label = makeLabel(`P${per}`, new THREE.Vector3(-9.5 * CELL - 1.3, 0.05, (per - 2.5) * CELL * 1.25), 0xb4b1de, 'idx-label');
+      label.element.style.fontSize = '11px';
+      label.element.style.textShadow = '0 1px 3px #000';
+      label.element.title = `period ${per}`;
+      group.add(label);
+    }
     group.add(makeLabel('across a period →', new THREE.Vector3(0, 0, -2.5 * CELL * 1.25 - 0.3), 0x8a8fb8, 'chart-label'));
     root.querySelectorAll('[data-prop]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.prop === state.prop)));
     $('[data-trend]').innerHTML = p.trend + (state.prop === 'en' ? ' (Noble gases mostly have no value: they rarely bond.)' : '');

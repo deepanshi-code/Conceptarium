@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createStage, makeLabel, setArrow, COLORS } from '../stage.js';
 import { SURFACES, OPTIMIZERS, DOMAIN, createOptimizer, step } from '../optim.js';
 import { html } from '../ui.js';
+import { sci } from '../format.js';
 
 const LIFT = 0.15;        // gap between the floor contour map and the surface's lowest point
 const GRID = 100;         // surface resolution (cells per side)
@@ -16,7 +17,7 @@ const NOTICES = {
   bowl: 'The easy case: one minimum and the same curvature in every direction. Push the learning rate past 2/L = 4 and watch descent overshoot and blow up.',
   valley: 'Steep in one direction, almost flat in the other. Plain descent zig-zags across the steep walls but crawls along the valley floor. Momentum swings across the walls too, but its velocity builds up along the floor, so it arrives in fewer steps. Compare the step counts under Progress, then try a smaller lr.',
   saddle: 'The middle is a saddle: the gradient is zero there but it is not a minimum. The ball starts only 0.02 off the ridge, so it lingers near the saddle before rolling off. Click exactly on the ridge (the line through the middle) and it may never escape.',
-  himmelblau: 'Four minima with the same loss. Which one you reach depends only on where you start. Click different starting points: this is why neural-network training depends on how you initialize the weights.',
+  himmelblau: 'Four minima with the same loss. Which one you reach depends on where you start (and even on the optimizer). Click different starting points: this is why neural-network training depends on how you initialize the weights.',
 };
 
 export function mountDescent(root) {
@@ -35,8 +36,8 @@ export function mountDescent(root) {
       <div class="notice" data-notice></div>
 
       <div class="field">
-        <div class="row-between"><span>Learning rate (lr)</span><output data-lr-out></output></div>
-        <input type="range" min="-3" max="0.7" step="0.01" data-lr>
+        <div class="row-between"><span id="lr-lbl">Learning rate (lr)</span><output data-lr-out></output></div>
+        <input type="range" min="-3" max="0.7" step="0.01" data-lr aria-labelledby="lr-lbl">
         <p class="hint" data-lr-hint></p>
       </div>
 
@@ -64,7 +65,7 @@ export function mountDescent(root) {
         <summary>How to read this</summary>
         <ul>
           <li>Horizontal axes w₁, w₂ are the two weights. Height is the loss f(w₁, w₂).</li>
-          <li>The flat map underneath is the same surface seen from above as contour lines, with each ball's path drawn on it.</li>
+          <li>The flat map underneath is the same surface seen from above as contour lines, with each ball’s path drawn on it.</li>
           <li>The small arrow at each ball is −∇f, the steepest downhill direction. It always crosses contour lines at right angles.</li>
           <li>Adam rescales each step to roughly lr in size, so the same lr means something different for Adam than for plain descent.</li>
         </ul>
@@ -276,6 +277,8 @@ export function mountDescent(root) {
 
   function renderLr() {
     $('[data-lr-out]').textContent = state.lr < 0.01 ? state.lr.toFixed(4) : state.lr.toFixed(3);
+    // The slider's value is log10(lr), so without this a screen reader would announce "-1.2".
+    $('[data-lr]').setAttribute('aria-valuetext', `learning rate ${$('[data-lr-out]').textContent}`);
     const L = surface().maxCurvature;
     $('[data-lr-hint]').innerHTML = L
       ? `This surface is a quadratic with largest curvature L = ${L}. Plain descent converges only if lr &lt; 2/L = <strong>${(2 / L).toFixed(2)}</strong>.`
@@ -299,7 +302,7 @@ export function mountDescent(root) {
 // --- Helpers ---------------------------------------------------------------
 
 const clampDomain = (v) => Math.max(-DOMAIN, Math.min(DOMAIN, v));
-const formatLoss = (v) => (Math.abs(v) < 1e-3 ? v.toExponential(1) : v.toFixed(3));
+const formatLoss = (v) => (Math.abs(v) < 1e-3 ? sci(v, 2) : v.toFixed(3));
 
 function makeTrail(color, opacity) {
   const positions = new Float32Array(TRAIL_CAPACITY * 3);

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createStage, makeLabel } from '../stage.js';
 import { METALS, cell } from '../chem/electrochem.js';
 import { html, formatNumber } from '../ui.js';
+import { sci, num } from '../format.js';
 
 const BEAKER_X = 2.4;
 
@@ -77,36 +78,46 @@ export function mountGalvanic(root) {
   function update() {
     const info = cell(state.m1, state.c1, state.m2, state.c2);
     state.info = info;
-    const leftIsAnode = info.anode === state.m1;
+    const leftIsAnode = info.anodeSide === 'left';
+    const same = state.m1 === state.m2;
+    // Same metal at the same concentration: nothing drives the electrons, so no current. Same metal at different
+    // concentrations is a concentration cell and does produce a (small) voltage.
+    const equal = same && Math.abs(Math.log10(state.c1 / state.c2)) < 1e-9;
+    state.flowing = !equal;
     beakers.forEach((b) => {
       const metal = b.side < 0 ? state.m1 : state.m2;
       const conc = b.side < 0 ? state.c1 : state.c2;
       b.electrode.material.color.setHex(METALS[metal].color);
       b.label.element.textContent = `${metal} in ${METALS[metal].ion}`;
       const isAnode = (b.side < 0) === leftIsAnode;
-      b.role.element.textContent = state.m1 === state.m2 ? '' : isAnode ? 'ANODE (−) oxidation' : 'CATHODE (+) reduction';
+      b.role.element.textContent = equal ? '' : isAnode ? 'ANODE (−) oxidation' : 'CATHODE (+) reduction';
       b.liquid.material.color.setHex(metal === 'Cu' ? 0x2563eb : 0x93c5fd);
       b.liquid.material.opacity = 0.15 + 0.3 * Math.min(1, conc / 2);
     });
-    const same = state.m1 === state.m2;
-    const E = same ? 0 : info.E;
-    meterLabel.element.textContent = `${E.toFixed(2)} V`;
+    const E = equal ? 0 : info.E;
+    meterLabel.element.textContent = `${E.toFixed(3)} V`;
     $('[data-volt]').innerHTML = `<span>${E.toFixed(3)}</span> V`;
     const row = (k, v) => `<div class="row-between"><span>${k}</span><strong>${v}</strong></div>`;
-    $('[data-out]').innerHTML = same ? '' : [
-      row(`E° ${info.cathode} (cathode)`, `${formatNumber(METALS[info.cathode].E, 2)} V`),
-      row(`E° ${info.anode} (anode)`, `${formatNumber(METALS[info.anode].E, 2)} V`),
+    const z = METALS[state.m1].z;
+    $('[data-out]').innerHTML = equal ? '' : same ? [
+      row(`Concentration cell (${state.m1} | ${state.m1})`, 'E° = 0 V'),
+      row(`E = (0.0592/${z}) log(c<sub>high</sub>/c<sub>low</sub>)`, `${formatNumber(info.E, 3)} V`),
+    ].join('') : [
+      row(`E° ${info.cathode} (cathode)`, `${num(METALS[info.cathode].E, 2)} V`),
+      row(`E° ${info.anode} (anode)`, `${num(METALS[info.anode].E, 2)} V`),
       row('E°cell = E°cathode − E°anode', `${formatNumber(info.E0, 2)} V`),
       row(`Nernst: E = E° − (0.0592/${info.n}) log Q`, `Q = ${formatNumber(info.Q, 3)}`),
     ].join('');
-    $('[data-msg]').innerHTML = same
-      ? 'Both sides are the same metal: nothing pushes electrons either way, so 0 V.'
-      : `${info.anode} → ${METALS[info.anode].ion} + electrons (it dissolves). The electrons travel to ${info.cathode}, where ${METALS[info.cathode].ion} becomes ${info.cathode} metal. `
+    $('[data-msg]').innerHTML = equal
+      ? 'Both sides are the same metal at the same concentration: nothing pushes electrons either way, so 0 V.'
+      : same
+        ? `Same metal, different concentrations: a <b>concentration cell</b>. The dilute side dissolves and the concentrated side plates out until the concentrations become equal.`
+        : `${info.anode} → ${METALS[info.anode].ion} + electrons (it dissolves). The electrons travel to ${info.cathode}, where ${METALS[info.cathode].ion} becomes ${info.cathode} metal. `
         + (Math.abs(info.E - info.E0) > 0.005 ? `Changing the concentrations shifted the voltage by ${formatNumber((info.E - info.E0) * 1000, 0)} mV.` : 'At 1 M on both sides, E = E°.');
   }
 
   const conc = (v) => 10 ** v;
-  const fmtC = (c) => (c >= 0.1 ? `${formatNumber(c, 2)} M` : `${c.toExponential(0)} M`);
+  const fmtC = (c) => (c >= 0.1 ? `${formatNumber(c, 2)} M` : `${sci(c, 1)} M`);
   $('[data-m1]').addEventListener('change', (e) => { state.m1 = e.target.value; state.t = 0; update(); });
   $('[data-m2]').addEventListener('change', (e) => { state.m2 = e.target.value; state.t = 0; update(); });
   $('[data-c1]').addEventListener('input', (e) => { state.c1 = conc(Number(e.target.value)); $('[data-c1-out]').textContent = fmtC(state.c1); update(); });
@@ -114,9 +125,9 @@ export function mountGalvanic(root) {
 
   stage.onFrame((dt) => {
     const info = state.info;
-    const flowing = info && state.m1 !== state.m2;
+    const flowing = info && state.flowing;
     // Electrons go anode → cathode through the wire. The wire curve runs left → right.
-    const dir = info && info.anode === state.m1 ? 1 : -1;
+    const dir = info && info.anodeSide === 'left' ? 1 : -1;
     for (const e of electrons) {
       e.visible = flowing;
       e.userData.u = (e.userData.u + dir * dt * 0.18 + 1) % 1;
@@ -135,7 +146,7 @@ export function mountGalvanic(root) {
     if (flowing) {
       state.t = Math.min(1, state.t + dt * 0.01);
       beakers.forEach((b) => {
-        const isAnode = (b.side < 0) === (info.anode === state.m1);
+        const isAnode = (b.side < 0) === (info.anodeSide === 'left');
         b.electrode.scale.x = isAnode ? 1 - 0.35 * state.t : 1 + 0.25 * state.t;
       });
     }

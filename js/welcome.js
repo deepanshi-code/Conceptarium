@@ -45,7 +45,7 @@ export function showWelcome() {
       <p class="welcome-tag">${CATALOG.length} interactive 3D models across ${Object.keys(SUBJECTS).length} subjects. New here? A one-minute tour shows you around.</p>
       <div class="welcome-actions">
         <button class="btn welcome-start" type="button" data-tour>Take a quick tour →</button>
-        <button class="welcome-later" type="button" data-start>Skip, I'll explore</button>
+        <button class="welcome-later" type="button" data-start>Skip, I’ll explore</button>
       </div>
       <p class="welcome-foot">Free · no sign-up · your progress stays on this device</p>
     </div>
@@ -91,7 +91,12 @@ export function showWelcome() {
     if (e.key === 'Escape') { e.preventDefault(); close(); }
     else if (e.key === 'Tab') { // keep focus inside
       const items = [...el.querySelectorAll('button')].filter((b) => !b.hidden && b.offsetParent);
-      if (items.length) { e.preventDefault(); items[(items.indexOf(document.activeElement) + 1) % items.length].focus(); }
+      if (items.length) {
+        e.preventDefault();
+        const k = items.indexOf(document.activeElement);
+        const step = e.shiftKey ? -1 : 1; // Shift+Tab goes backwards
+        items[k < 0 ? (step > 0 ? 0 : items.length - 1) : (k + step + items.length) % items.length].focus();
+      }
     }
   }
   document.addEventListener('keydown', onKey, true);

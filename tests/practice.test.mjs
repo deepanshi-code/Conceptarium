@@ -96,7 +96,8 @@ test('new generators agree with the simulations and known values', async () => {
     const tokens = p.question.match(/<b>([^<]+)<\/b>/)[1].split(' ');
     const st = [];
     for (const t of tokens) {
-      if ('+-*'.includes(t)) { const y = st.pop(); const x = st.pop(); st.push(t === '+' ? x + y : t === '-' ? x - y : x * y); } else st.push(Number(t));
+      // The question shows real minus (−) and times (×) signs.
+      if ('+−×'.includes(t)) { const y = st.pop(); const x = st.pop(); st.push(t === '+' ? x + y : t === '−' ? x - y : x * y); } else st.push(Number(t));
     }
     assert.equal(p.answer, st[0]);
   }

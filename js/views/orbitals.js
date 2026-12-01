@@ -13,7 +13,7 @@ export function mountOrbitals(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Atomic Orbitals</h2>
-      <p class="lede">Electrons don't orbit like planets. They live in <b>orbitals</b>: 3D regions where they are likely to be found. s orbitals are spheres, p orbitals are dumbbells, d orbitals are mostly four-leaf clovers. Each orbital holds at most <b>2 electrons</b> with opposite spins. The two colours are the wave's two phases (+ and −).</p>
+      <p class="lede">Electrons don’t orbit like planets. They live in <b>orbitals</b>: 3D regions where they are likely to be found. s orbitals are spheres, p orbitals are dumbbells, d orbitals are mostly four-leaf clovers. Each orbital holds at most <b>2 electrons</b> with opposite spins. The two colours are the wave’s two phases (+ and −).</p>
 
       <div class="element-card"><span class="z" data-z></span><span class="sym" data-sym></span><span class="name" data-ename></span></div>
       <label class="slider-row wide"><span>Atomic no. Z</span><input type="range" min="1" max="36" step="1" value="8" data-zin><output data-zout>8</output></label>
@@ -21,7 +21,7 @@ export function mountOrbitals(root) {
 
       <h3>Orbital diagram</h3>
       <div class="orbital-rows" data-rows></div>
-      <p class="hint">Click a row to see that subshell's orbitals in 3D.</p>
+      <p class="hint">Click a row to see that subshell’s orbitals in 3D.</p>
       <div class="notice" data-msg></div>
     </aside>
   `;
@@ -100,7 +100,7 @@ export function mountOrbitals(root) {
     const u = unpaired(z);
     $('[data-msg]').innerHTML = z === 24 || z === 29
       ? `<b>Exception!</b> ${NAMES[z - 1]} moves one 4s electron into 3d, because a ${z === 24 ? 'half-filled' : 'completely filled'} d subshell is extra stable.`
-      : `${u} unpaired electron${u === 1 ? '' : 's'}${u ? ': it is attracted to a magnet (paramagnetic).' : ': not attracted to a magnet (diamagnetic).'} Electrons spread out one per box before pairing (<b>Hund's rule</b>).`;
+      : `${u} unpaired electron${u === 1 ? '' : 's'}${u ? ': it is attracted to a magnet (paramagnetic).' : ': not attracted to a magnet (diamagnetic).'} Electrons spread out one per box before pairing (<b>Hund’s rule</b>).`;
     draw3D();
   }
 

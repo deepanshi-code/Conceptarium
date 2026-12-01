@@ -15,7 +15,7 @@ export function mountEngine(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Four-Stroke Engine</h2>
-      <p class="lede">A <b>slider-crank</b> turns the piston's up-and-down motion into rotation. One cycle takes <b>two turns</b> of the crank: intake (fuel-air in), compression, power (spark, the gas pushes the piston down), exhaust. Only one stroke in four gives power, which is why a flywheel is needed.</p>
+      <p class="lede">A <b>slider-crank</b> turns the piston’s up-and-down motion into rotation. One cycle takes <b>two turns</b> of the crank: intake (fuel-air in), compression, power (spark, the gas pushes the piston down), exhaust. Only one stroke in four gives power, which is why a flywheel is needed.</p>
 
       <h3>Engine</h3>
       <label class="slider-row wide"><span>Crank radius</span><input type="range" min="20" max="60" step="1" value="40" data-r><output data-r-out>40 mm</output></label>

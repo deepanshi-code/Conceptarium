@@ -12,7 +12,7 @@ export function mountInduction(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Induction &amp; Transformers</h2>
-      <p class="lede"><b>Faraday's law</b>: a changing magnetic field through a coil makes a voltage, emf = −N dΦ/dt. Push a magnet in and the meter swings one way; pull it out and it swings back; hold it still and there's nothing. Generators and transformers both run on this.</p>
+      <p class="lede"><b>Faraday’s law</b>: a changing magnetic field through a coil makes a voltage, emf = −N dΦ/dt. Push a magnet in and the meter swings one way; pull it out and it swings back; hold it still and there’s nothing. Generators and transformers both run on this.</p>
 
       <div class="segmented" role="radiogroup">
         <label><input type="radio" name="mode" value="magnet" checked> Magnet &amp; coil</label>

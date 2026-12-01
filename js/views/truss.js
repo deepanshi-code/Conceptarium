@@ -15,7 +15,7 @@ export function mountTruss(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Truss Bridge</h2>
-      <p class="lede">A truss is made of straight members pinned into <b>triangles</b>, and a triangle can't change shape. So every member is simply <b>pulled</b> (tension, blue) or <b>pushed</b> (compression, red), never bent. Engineers find each force by balancing the forces at every joint (the <b>method of joints</b>).</p>
+      <p class="lede">A truss is made of straight members pinned into <b>triangles</b>, and a triangle can’t change shape. So every member is simply <b>pulled</b> (tension, blue) or <b>pushed</b> (compression, red), never bent. Engineers find each force by balancing the forces at every joint (the <b>method of joints</b>).</p>
 
       <label class="slider-row wide"><span>Panels</span><input type="range" min="4" max="10" step="2" value="6" data-panels><output data-panels-out>6</output></label>
       <label class="slider-row wide"><span>Height</span><input type="range" min="1" max="4" step="0.25" value="2" data-h><output data-h-out>2 m</output></label>
@@ -98,7 +98,7 @@ export function mountTruss(root) {
       row('Biggest compression', `<span style="color:#f87171">${formatNumber(-maxC, 1)} kN</span>`),
     ].join('');
     const zero = r.forces.filter((f) => Math.abs(f) < 1e-6 * maxF).length;
-    $('[data-msg]').innerHTML = `Top chord: <b>compression</b> (pushed together). Bottom chord: <b>tension</b> (pulled apart), just like a bending beam. The nearer support takes more of the truck's weight.${zero ? ` ${zero} member${zero > 1 ? 's carry' : ' carries'} <b>zero force</b> for this load (grey): still needed when the truck moves.` : ''} A taller truss means smaller chord forces.`;
+    $('[data-msg]').innerHTML = `Top chord: <b>compression</b> (pushed together). Bottom chord: <b>tension</b> (pulled apart), just like a bending beam. The nearer support takes more of the truck’s weight.${zero ? ` ${zero} member${zero > 1 ? 's carry' : ' carries'} <b>zero force</b> for this load (grey): still needed when the truck moves.` : ''} A taller truss means smaller chord forces.`;
     if (state.selected !== null) showMember(state.members[state.selected]);
   }
 

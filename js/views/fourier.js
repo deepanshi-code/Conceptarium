@@ -15,7 +15,7 @@ export function mountFourier(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Fourier Series</h2>
-      <p class="lede">Any periodic signal can be built from sine waves. Picture each sine as a <b>spinning arrow</b>: stack them tip-to-tail and the last tip draws the wave. Here time flows <b>into the screen</b>, so every arrow traces a <b>helix</b>, and a sine wave is just that helix's shadow on the wall.</p>
+      <p class="lede">Any periodic signal can be built from sine waves. Picture each sine as a <b>spinning arrow</b>: stack them tip-to-tail and the last tip draws the wave. Here time flows <b>into the screen</b>, so every arrow traces a <b>helix</b>, and a sine wave is just that helix’s shadow on the wall.</p>
 
       <label class="field">Wave
         <select data-wave>${Object.entries(WAVES).map(([k, w]) => `<option value="${k}">${w.name}</option>`).join('')}</select>
@@ -101,7 +101,7 @@ export function mountFourier(root) {
     $('[data-terms]').innerHTML = shown.map((t) => `<tr><td>${t.n}</td><td>${formatNumber(t.amp, 3)}</td><td>${t.n}</td></tr>`).join('')
       + (state.terms.length > 6 ? `<tr><td colspan="3">… and ${state.terms.length - 6} more</td></tr>` : '');
     $('[data-insight]').innerHTML = state.wave === 'square'
-      ? (state.k >= 8 ? 'See the spikes at each jump? That ~9% overshoot is the <b>Gibbs phenomenon</b>: it gets narrower with more terms but never smaller.' : 'With one term it is just a sine wave. Add terms: the odd harmonics (3, 5, 7, …) square off the corners.')
+      ? (state.k >= 8 ? 'See the spikes at each jump? That overshoot, about 9% of the jump (the ±1 square wave peaks near 1.18), is the <b>Gibbs phenomenon</b>: it gets narrower with more terms but never smaller.' : 'With one term it is just a sine wave. Add terms: the odd harmonics (3, 5, 7, …) square off the corners.')
       : state.wave === 'sawtooth'
         ? 'The sawtooth needs every harmonic, odd and even, with alternating signs. Its jump also shows the Gibbs overshoot.'
         : 'The triangle has no jumps, so its amplitudes fall as 1/n² (much faster than 1/n). A handful of terms already looks almost perfect.';

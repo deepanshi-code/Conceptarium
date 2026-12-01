@@ -18,6 +18,7 @@ export const PAIRS = {
 // Valence (outer-shell) electrons for the main-group atoms used here.
 export const VALENCE = { H: 1, C: 4, N: 5, O: 6, F: 7, Na: 1, Mg: 2, Cl: 7, K: 1 };
 
+// The ΔEN scale bar and rule of thumb. The bond type itself comes from what the pair actually does (below).
 export function classify(delta) {
   if (delta >= 1.7) return 'ionic';
   if (delta >= 0.4) return 'polar covalent';
@@ -29,5 +30,8 @@ export function analyzeBond(key) {
   const ea = bySymbol(p.a).en;
   const eb = bySymbol(p.b).en;
   const delta = Math.abs(ea - eb);
-  return { ...p, ea, eb, delta, type: classify(delta), richer: ea > eb ? p.a : p.b };
+  // A pair is ionic only if electrons are really transferred. HF has ΔEN 1.78 (above the 1.7 cut-off) yet is a
+  // highly polar covalent molecule, so the cut-off alone would mislabel it (and the view has no `transfer` for it).
+  const type = p.transfer ? 'ionic' : delta < 0.4 ? 'non-polar covalent' : 'polar covalent';
+  return { ...p, ea, eb, delta, type, ruleNote: classify(delta) !== type, richer: ea > eb ? p.a : p.b };
 }

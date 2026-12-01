@@ -75,7 +75,7 @@ export const CATALOG = [
     idea: 'Any repeating wave is just many circles spinning together.',
     real: 'Music, MP3/JPEG compression, signal filters',
     blurb: 'Build a square wave from spinning circles, and see each sine wave as the shadow of a 3D helix.',
-    steps: ['Increase the <b>number of terms</b> and watch the wave sharpen.', 'Orbit to look along the time axis: each term is a helix, and its shadow is a sine wave.', 'Look at the corners of the square wave: the ~9% overshoot never goes away (Gibbs phenomenon).'],
+    steps: ['Increase the <b>number of terms</b> and watch the wave sharpen.', 'Orbit to look along the time axis: each term is a helix, and its shadow is a sine wave.', 'Look at the corners of the square wave: an overshoot of about 9% of the jump (the ±1 square wave peaks near 1.18) never goes away (Gibbs phenomenon).'],
   },
   {
     path: 'eigen', subject: 'maths', icon: '🧭', title: 'Matrix & Eigenvectors',
@@ -116,7 +116,7 @@ export const CATALOG = [
     path: 'structures/tree', subject: 'dsa', icon: '🌳', title: 'BST & AVL Trees',
     idea: 'Smaller to the left, bigger to the right. AVL rotates to stay short.',
     real: 'Database indexes, autocomplete',
-    blurb: 'Animated AVL rotations, balance factors, and a plain BST behind for comparison.',
+    blurb: 'Animated AVL rotations, balance factors, and a plain BST beside it for comparison.',
     steps: ['<b>Click any node</b> to search for it, then press Delete to remove it.', 'Press <b>Insert 1…7 in order</b>: the plain BST becomes a chain, the AVL tree stays short.', 'Insert 5 then 3 to watch a single rotation.', 'Delete a node with two children to see the in-order successor in action.'],
   },
   {
@@ -173,7 +173,7 @@ export const CATALOG = [
     idea: 'Move n − 1 disks away, move the biggest, move n − 1 back. That is recursion.',
     real: 'Recursive functions, divide and conquer, backups',
     blurb: 'Solve the puzzle yourself, or watch the recursive solution with its live call stack.',
-    steps: ['<b>Click a peg</b> to pick up its top disk, then click another peg to drop it.', 'Press <b>Watch it solve</b> and follow the call stack.', 'Add a disk: the number of moves doubles (2ⁿ − 1).'],
+    steps: ['<b>Click a peg</b> to pick up its top disk, then click another peg to drop it.', 'Press <b>Watch it solve</b> and follow the call stack.', 'Add a disk: the moves become twice as many plus one (7 → 15 → 31), so n disks take 2ⁿ − 1.'],
   },
   {
     path: 'scheduling', subject: 'os', icon: '⏱️', title: 'CPU Scheduling',
@@ -201,7 +201,7 @@ export const CATALOG = [
     idea: 'Two ripples meet: crest + crest is loud, crest + trough cancels out.',
     real: 'Noise-cancelling headphones, Wi-Fi dead spots, double slit',
     blurb: 'Two sources on water make bright and calm stripes. Drag the sources and a probe to see why.',
-    steps: ['<b>Drag the yellow sources</b> apart: more stripes appear.', '<b>Drag the white probe P</b> onto a calm stripe: path difference ≈ ½λ.', 'Change the <b>wavelength</b> and watch the stripes spread.'],
+    steps: ['<b>Drag the yellow sources</b> apart: more stripes appear.', '<b>Drag the white probe P</b> onto a calm stripe: with the sources in step, the path difference is a whole number plus a half of λ (½λ, 1½λ, 2½λ…). Tick "out of step" and the calm stripes move to whole numbers of λ.', 'Change the <b>wavelength</b> and watch the stripes spread.'],
   },
   {
     path: 'projectile', subject: 'phys', icon: '🎯', title: 'Projectile Motion',
@@ -263,7 +263,7 @@ export const CATALOG = [
     path: 'periodic', subject: 'chem', icon: '📊', title: 'Periodic Trends',
     idea: 'Atoms get smaller and grabbier across a period, bigger and looser down a group.',
     real: 'Predicting reactions, choosing battery and chip materials',
-    blurb: 'A 3D periodic table (H to Kr) where bar height is atomic radius, electronegativity or ionisation energy.',
+    blurb: 'A 3D periodic table (H to Kr) where bar height is covalent radius, electronegativity or ionisation energy.',
     steps: ['Switch between <b>radius</b>, <b>electronegativity</b> and <b>ionisation energy</b>.', '<b>Click any element</b> to see its numbers.', 'Colour <b>by family</b>: where are the halogens and noble gases?'],
   },
   {

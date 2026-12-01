@@ -13,7 +13,12 @@ export function stressAt(key, e) {
   const m = MATERIALS[key];
   const Epa = m.E * 1000; // MPa
   if (e > m.ef) return null;
-  if (!m.ductile) return Math.min(Epa * e, m.uts) * (1 - 0.15 * (e / m.ef) ** 2); // slightly curved, then snaps
+  if (!m.ductile) {
+    // Brittle: starts at slope E, bends over gently and still rises until it snaps at the UTS (ε = εf).
+    // k is chosen so the initial slope uts·k/εf equals E.
+    const k = (Epa * m.ef) / m.uts;
+    return m.uts * (1 - (1 - e / m.ef) ** k);
+  }
   const ey = m.yield / Epa;
   if (e <= ey) return Epa * e; // elastic: Hooke's law
   if (e <= m.eu) {

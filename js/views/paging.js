@@ -111,7 +111,7 @@ export function mountPaging(root) {
     root.querySelectorAll('[data-algo]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.algo === state.algo)));
     const belady = rows.find((r) => r.k === 'fifo');
     $('[data-insight]').innerHTML = belady.more > belady.now
-      ? "<b>Belady's anomaly!</b> With FIFO, one <i>more</i> frame gives <i>more</i> faults. LRU and Optimal never do this."
+      ? "<b>Belady’s anomaly!</b> With FIFO, one <i>more</i> frame gives <i>more</i> faults. LRU and Optimal never do this."
       : state.algo === 'opt' ? 'Optimal is the best possible, but it needs to know future requests, so real systems use it only as a yardstick.'
         : 'LRU is close to Optimal in practice, because recently used pages tend to be used again soon (locality).';
   }

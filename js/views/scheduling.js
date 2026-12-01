@@ -32,11 +32,11 @@ export function mountScheduling(root) {
         <button class="btn small secondary" data-preset="mixed">Mixed</button>
         <button class="btn small secondary" data-preset="random">Random</button>
       </div>
-      <table class="stats proc-table"><thead><tr><th>id</th><th>arrives</th><th>burst</th><th>priority</th></tr></thead><tbody data-procs></tbody></table>
+      <table class="stats proc-table"><thead><tr><th scope="col">id</th><th scope="col">arrives</th><th scope="col">burst</th><th scope="col">priority</th></tr></thead><tbody data-procs></tbody></table>
       <div class="btn-row"><button class="btn" data-replay>▶ Replay</button></div>
 
       <h3>Which scheduler wins?</h3>
-      <table class="stats"><thead><tr><th>scheduler</th><th>avg wait</th><th>avg turnaround</th></tr></thead><tbody data-compare></tbody></table>
+      <table class="stats"><thead><tr><th scope="col">scheduler</th><th scope="col">avg wait</th><th scope="col">avg turnaround</th></tr></thead><tbody data-compare></tbody></table>
       <p class="hint" data-insight></p>
     </aside>
   `;
@@ -124,7 +124,7 @@ export function mountScheduling(root) {
   }
 
   function renderProcs() {
-    $('[data-procs]').innerHTML = state.procs.map((p, i) => `<tr><td style="color:#${new THREE.Color(PALETTE[i % PALETTE.length]).getHexString()}">${p.id}</td>${['arrival', 'burst', 'priority'].map((k) => `<td><input type="number" min="${k === 'burst' ? 1 : 0}" max="20" value="${p[k]}" data-i="${i}" data-k="${k}"></td>`).join('')}</tr>`).join('');
+    $('[data-procs]').innerHTML = state.procs.map((p, i) => `<tr><td style="color:#${new THREE.Color(PALETTE[i % PALETTE.length]).getHexString()}">${p.id}</td>${['arrival', 'burst', 'priority'].map((k) => `<td><input type="number" min="${k === 'burst' ? 1 : 0}" max="20" value="${p[k]}" data-i="${i}" data-k="${k}" aria-label="${p.id} ${({ arrival: 'arrival time', burst: 'burst time', priority: 'priority' })[k]}"></td>`).join('')}</tr>`).join('');
   }
 
   function renderTables() {

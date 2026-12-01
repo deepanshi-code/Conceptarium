@@ -8,6 +8,8 @@ import { venturi } from '../civil/fluid.js';
 import { transformer } from '../elec/machines.js';
 import { GRAVITY } from '../elec/pid.js';
 import { codonToAmino } from '../bio/dna.js';
+import { MATERIALS } from '../mech/material.js';
+import { sci, num, term } from '../format.js';
 
 const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
 const int = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -40,11 +42,11 @@ const search = (rng) => {
   return {
     question: `A sorted array has <b>${n.toLocaleString('en-IN')}</b> elements. In the worst case, how many elements does <b>binary search</b> look at?`,
     answer: k,
-    unit: 'comparisons',
+    unit: 'elements',
     tol: { abs: 0 },
     steps: [
       'Each look halves the part that could still hold the value. After k looks, up to 2ᵏ − 1 elements are covered.',
-      `Smallest k with 2ᵏ − 1 ≥ ${n.toLocaleString('en-IN')}: k = ⌈log₂(${n.toLocaleString('en-IN')} + 1)⌉.`,
+      `Smallest k with 2ᵏ − 1 ≥ ${n.toLocaleString('en-IN')}: k = ⌈log<sub>2</sub>(${n.toLocaleString('en-IN')} + 1)⌉.`,
       `2<sup>${k - 1}</sup> − 1 = ${2 ** (k - 1) - 1} is too few, 2<sup>${k}</sup> − 1 = ${(2 ** k - 1).toLocaleString('en-IN')} is enough, so <b>${k}</b>.`,
     ],
     load: [],
@@ -79,6 +81,11 @@ const stackqueue = (rng) => {
   const o3 = pick(rng, ops);
   const tokens = [a, b, o1, c, d, o2, o3].map(String);
   const apply = (x, y, o) => (o === '+' ? x + y : o === '-' ? x - y : x * y);
+  // Evaluate with the ASCII operators, but show students a real minus sign and times sign; intermediate results
+  // can be negative, so a negative right operand is bracketed: 3 − (−4).
+  const sym = { '+': '+', '-': '−', '*': '×' };
+  const show = (t) => sym[t] ?? t;
+  const list = (s) => `[${s.map((x) => num(x)).join(', ')}]`;
   const stack = [];
   const steps = [];
   for (const t of tokens) {
@@ -87,18 +94,18 @@ const stackqueue = (rng) => {
       const x = stack.pop();
       const r = apply(x, y, t);
       stack.push(r);
-      steps.push(`<b>${t}</b>: pop ${y} and ${x}, push ${x} ${t} ${y} = ${r} → stack [${stack.join(', ')}]`);
+      steps.push(`<b>${show(t)}</b>: pop ${num(y)} and ${num(x)}, push ${num(x)} ${show(t)} ${term(y)} = ${num(r)} → stack ${list(stack)}`);
     } else {
       stack.push(Number(t));
-      steps.push(`${t}: push → stack [${stack.join(', ')}]`);
+      steps.push(`${t}: push → stack ${list(stack)}`);
     }
   }
   return {
-    question: `Evaluate the postfix expression <b>${tokens.join(' ')}</b> using a stack.`,
+    question: `Evaluate the postfix expression <b>${tokens.map(show).join(' ')}</b> using a stack.`,
     answer: stack[0],
     unit: '',
     tol: { abs: 0 },
-    steps: ['Read left to right: push numbers; for an operator, pop two, apply (second-popped op first-popped), push the result.', steps.slice(0, 3).join('<br>'), steps.slice(3).join('<br>'), `The one value left on the stack is the answer: <b>${stack[0]}</b>.`],
+    steps: ['Read left to right: push numbers; for an operator, pop two, apply (second-popped op first-popped), push the result.', steps.slice(0, 3).join('<br>'), steps.slice(3).join('<br>'), `The one value left on the stack is the answer: <b>${num(stack[0])}</b>.`],
     load: [],
   };
 };
@@ -144,8 +151,8 @@ const crystal = (rng) => {
     tol: { rel: 0.02 },
     steps: [
       `Atoms per ${key.toUpperCase()} cell: n = <b>${lat.n}</b>.`,
-      `Edge in cm: a = ${a} pm = ${a} × 10⁻¹⁰ cm, so a³ = ${((a * 1e-10) ** 3).toExponential(3)} cm³.`,
-      `ρ = n × M / (a³ × N<sub>A</sub>) = ${lat.n} × ${M} / (${((a * 1e-10) ** 3).toExponential(3)} × 6.022 × 10²³) = <b>${f(rho)} g/cm³</b>.`,
+      `Edge in cm: a = ${a} pm = ${a} × 10⁻¹⁰ cm, so a³ = ${sci((a * 1e-10) ** 3, 4)} cm³.`,
+      `ρ = n × M / (a³ × N<sub>A</sub>) = ${lat.n} × ${M} / (${sci((a * 1e-10) ** 3, 4)} × 6.022 × 10²³) = <b>${f(rho)} g/cm³</b>.`,
     ],
     load: [['click', `[data-lat="${key}"]`]],
   };
@@ -161,7 +168,7 @@ const orbitals = (rng) => {
     tol: { abs: 0 },
     steps: [
       'Fill subshells in Aufbau order (1s 2s 2p 3s 3p 4s 3d 4p), remembering Cr and Cu take one 4s electron into 3d.',
-      "In the last, partly filled subshell, apply <b>Hund's rule</b>: one electron per orbital first, then pair up.",
+      "In the last, partly filled subshell, apply <b>Hund’s rule</b>: one electron per orbital first, then pair up.",
       `Count the single arrows: <b>${u}</b> (load it into the model to see the boxes).`,
     ],
     load: [['set', '[data-zin]', z]],
@@ -179,9 +186,9 @@ const rates = (rng) => {
     unit: '×',
     tol: { rel: 0.02 },
     steps: [
-      'Arrhenius: k = A e^(−Ea/RT), so k₂ / k₁ = e^[(Ea / R)(1/T₁ − 1/T₂)].',
-      `(Ea / R) = ${Ea * 1000} / 8.314 = ${f((Ea * 1000) / 8.314, 1)} K; (1/T₁ − 1/T₂) = ${(1 / T1 - 1 / T2).toExponential(3)} K⁻¹.`,
-      `k₂ / k₁ = e^${f(((Ea * 1000) / 8.314) * (1 / T1 - 1 / T2), 3)} = <b>${f(ratio)}</b>.`,
+      'Arrhenius: k = A e<sup>−E<sub>a</sub>/RT</sup>, so k<sub>2</sub> / k<sub>1</sub> = e<sup>(E<sub>a</sub>/R)(1/T<sub>1</sub> − 1/T<sub>2</sub>)</sup>.',
+      `E<sub>a</sub> / R = ${Ea * 1000} / 8.314 = ${f((Ea * 1000) / 8.314, 1)} K; 1/T<sub>1</sub> − 1/T<sub>2</sub> = ${sci(1 / T1 - 1 / T2, 4)} K⁻¹.`,
+      `k<sub>2</sub> / k<sub>1</sub> = e<sup>${f(((Ea * 1000) / 8.314) * (1 / T1 - 1 / T2), 3)}</sup> = <b>${f(ratio)}</b>.`,
     ],
     load: [],
   };
@@ -217,7 +224,7 @@ const shm = (rng) => {
 const fourier = (rng) => {
   const n = pick(rng, [1, 3, 5, 7, 9]);
   return {
-    question: `A square wave swings between −1 and +1. What is the amplitude of its <b>${n === 1 ? 'fundamental (1st harmonic)' : `${n}th harmonic`}</b>? (Give 3 decimal places.)`,
+    question: `A square wave swings between −1 and +1. What is the amplitude of its <b>${n === 1 ? 'fundamental (1st harmonic)' : `${n}${n === 3 ? 'rd' : 'th'} harmonic`}</b>? (Give 3 decimal places.)`,
     answer: 4 / (n * Math.PI),
     unit: '',
     tol: { abs: 0.002 },
@@ -232,12 +239,14 @@ const descent = (rng) => {
   const lr = pick(rng, [0.1, 0.2, 0.25, 0.05]);
   const g = 2 * a * x0;
   const x1 = x0 - lr * g;
+  // "x²" not "1x²"; negatives with a real minus sign, bracketed after an operator: 3 − 0.1 × (−4).
+  const coef = (k) => (k === 1 ? '' : num(k));
   return {
-    question: `Minimise f(x) = ${a}x² by gradient descent, starting at <b>x₀ = ${x0}</b> with learning rate <b>η = ${lr}</b>. What is <b>x₁</b> after one step?`,
+    question: `Minimise f(x) = ${coef(a)}x² by gradient descent, starting at <b>x<sub>0</sub> = ${num(x0)}</b> with learning rate <b>η = ${lr}</b>. What is <b>x<sub>1</sub></b> after one step?`,
     answer: x1,
     unit: '',
     tol: { abs: 0.001 },
-    steps: [`Gradient: f′(x) = ${2 * a}x, so f′(${x0}) = ${f(g, 4)}.`, `Update: x₁ = x₀ − η f′(x₀) = ${x0} − ${lr} × ${f(g, 4)} = <b>${f(x1, 4)}</b>.`],
+    steps: [`Gradient: f′(x) = ${coef(2 * a)}x, so f′(${num(x0)}) = ${num(g, 4)}.`, `Update: x<sub>1</sub> = x<sub>0</sub> − η f′(x<sub>0</sub>) = ${num(x0)} − ${lr} × ${term(g, 4)} = <b>${num(x1, 4)}</b>.`],
     load: [],
   };
 };
@@ -256,9 +265,9 @@ const gears = (rng) => {
     unit: 'rpm',
     tol: { rel: 0.01 },
     steps: [
-      'Meshing gears move the same number of teeth per second: N₁T₁ = N₂T₂.',
-      ...(idler ? ['An idler cancels out: (T₁/T<sub>idler</sub>) × (T<sub>idler</sub>/T₂) = T₁/T₂. It only changes the direction.'] : []),
-      `N₂ = N₁ × T₁ / T₂ = ${rpm} × ${t1} / ${t2} = <b>${f(out)} rpm</b>.`,
+      'Meshing gears move the same number of teeth per second: N<sub>1</sub>T<sub>1</sub> = N<sub>2</sub>T<sub>2</sub>.',
+      ...(idler ? ['An idler cancels out: (T<sub>1</sub>/T<sub>idler</sub>) × (T<sub>idler</sub>/T<sub>2</sub>) = T<sub>1</sub>/T<sub>2</sub>. It only changes the direction.'] : []),
+      `N<sub>2</sub> = N<sub>1</sub> × T<sub>1</sub> / T<sub>2</sub> = ${rpm} × ${t1} / ${t2} = <b>${f(out)} rpm</b>.`,
     ],
     load: [['radio', 'input[name="mode"][value="simple"]'], ['click', '[data-count="-1"]'], ['click', '[data-count="-1"]'], ...(idler ? [['click', '[data-count="1"]'], ['set', '[data-t="0"]', t1], ['set', '[data-t="1"]', 20], ['set', '[data-t="2"]', t2]] : [['set', '[data-t="0"]', t1], ['set', '[data-t="1"]', t2]]), ['set', '[data-rpm]', rpm]],
   };
@@ -280,22 +289,28 @@ const engine = (rng) => {
 };
 
 const stressstrain = (rng) => {
-  const P = pick(rng, [10, 20, 25, 40, 50]) * 1000; // N
+  // Material first, then only load/diameter pairs that keep the stress at or below 80% of its yield strength,
+  // so "Hooke's law applies" is actually true. E and yield come from the same table as the 3D tensile test.
+  const key = pick(rng, ['steel', 'aluminium', 'copper']);
+  const m = MATERIALS[key];
+  const area = (dd) => (Math.PI * dd * dd) / 4;
+  const pairs = [];
+  for (const kN of [10, 20, 25, 40, 50]) for (const dd of [10, 12, 16, 20, 25]) if ((kN * 1000) / area(dd) <= 0.8 * m.yield) pairs.push([kN * 1000, dd]);
+  const [P, d] = pick(rng, pairs); // N, mm
   const L = pick(rng, [1, 1.5, 2, 3]); // m
-  const d = pick(rng, [10, 12, 16, 20, 25]); // mm
-  const E = pick(rng, [[200, 'steel'], [70, 'aluminium'], [110, 'copper']]);
-  const A = (Math.PI * d * d) / 4;
+  const A = area(d);
   const stress = P / A; // MPa
-  const delta = (P * L * 1000) / (A * E[0] * 1000); // mm
+  const delta = (P * L * 1000) / (A * m.E * 1000); // mm
+  const name = m.name.charAt(0).toLowerCase() + m.name.slice(1);
   return {
-    question: `A ${E[1]} rod (E = ${E[0]} GPa), <b>${L} m</b> long and <b>${d} mm</b> in diameter, carries a tensile load of <b>${P / 1000} kN</b>. Find its <b>elongation</b> (assume it stays elastic).`,
+    question: `${/^[aeiou]/i.test(name) ? 'An' : 'A'} ${name} rod (E = ${m.E} GPa), <b>${L} m</b> long and <b>${d} mm</b> in diameter, carries a tensile load of <b>${P / 1000} kN</b>. Find its <b>elongation</b>.`,
     answer: delta,
     unit: 'mm',
     tol: { rel: 0.01 },
     steps: [
       `Area: A = πd²/4 = π × ${d}² / 4 = ${f(A, 1)} mm².`,
-      `Stress: σ = P / A = ${P} / ${f(A, 1)} = ${f(stress, 1)} MPa (below yield, so Hooke's law applies).`,
-      `Elongation: δ = PL / (AE) = ${P} × ${L * 1000} / (${f(A, 1)} × ${E[0] * 1000}) = <b>${f(delta, 3)} mm</b>.`,
+      `Stress: σ = P / A = ${P} / ${f(A, 1)} = ${f(stress, 1)} MPa &lt; σ<sub>y</sub> = ${m.yield} MPa, so the rod stays elastic and Hooke’s law applies.`,
+      `Elongation: δ = PL / (AE) = ${P} × ${L * 1000} / (${f(A, 1)} × ${m.E * 1000}) = <b>${f(delta, 3)} mm</b>.`,
     ],
     load: [],
   };
@@ -331,9 +346,9 @@ const fluid = (rng) => {
     unit: 'kPa',
     tol: { rel: 0.02 },
     steps: [
-      `Areas: A₁ = π(0.1)²/4 = ${f(Math.PI * 0.0025, 5)} m², A₂ = π(${0.1 * ratio})²/4 = ${f((Math.PI * (0.1 * ratio) ** 2) / 4, 5)} m².`,
-      `Continuity: v₁ = Q/A₁ = <b>${f(r.v1, 3)} m/s</b>, v₂ = Q/A₂ = <b>${f(r.v2, 3)} m/s</b>.`,
-      `Bernoulli: Δp = ½ρ(v₂² − v₁²) = 0.5 × 1000 × (${f(r.v2, 3)}² − ${f(r.v1, 3)}²) = <b>${f(r.dp / 1000, 2)} kPa</b>.`,
+      `Areas: A<sub>1</sub> = π(0.1)²/4 = ${f(Math.PI * 0.0025, 5)} m², A<sub>2</sub> = π(${0.1 * ratio})²/4 = ${f((Math.PI * (0.1 * ratio) ** 2) / 4, 5)} m².`,
+      `Continuity: v<sub>1</sub> = Q/A<sub>1</sub> = <b>${f(r.v1, 3)} m/s</b>, v<sub>2</sub> = Q/A<sub>2</sub> = <b>${f(r.v2, 3)} m/s</b>.`,
+      `Bernoulli: Δp = ½ρ(v<sub>2</sub>² − v<sub>1</sub>²) = 0.5 × 1000 × (${f(r.v2, 3)}² − ${f(r.v1, 3)}²) = <b>${f(r.dp / 1000, 2)} kPa</b>.`,
     ],
     load: [['set', '[data-Q]', Q], ['set', '[data-ratio]', ratio]],
   };
@@ -342,16 +357,18 @@ const fluid = (rng) => {
 // ---- Electrical / electronics ----
 const induction = (rng) => {
   const Vp = pick(rng, [110, 220, 230, 240]);
+  // Turns are whole hundreds within the model's sliders (Np 2–20, Ns 1–20, in hundreds), so "Load into the model"
+  // shows exactly this turns ratio. Still covers strong step-up (500:2000) and step-down (2000:100).
   const Np = pick(rng, [500, 800, 1000, 1200, 2000]);
-  const Ns = pick(rng, [40, 50, 100, 200, 4000]);
+  const Ns = pick(rng, [100, 200, 300, 400, 1000, 1500, 2000]);
   const t = transformer(Vp, Np, Ns, 10);
   return {
     question: `An ideal transformer has <b>${Np}</b> primary turns and <b>${Ns}</b> secondary turns, with <b>${Vp} V</b> AC on the primary. Find the secondary voltage.`,
     answer: t.Vs,
     unit: 'V',
     tol: { rel: 0.01 },
-    steps: ['Ideal transformer: Vs / Vp = Ns / Np.', `Vs = ${Vp} × ${Ns} / ${Np} = <b>${f(t.Vs)} V</b> (${t.kind}).`],
-    load: [['radio', 'input[name="mode"][value="transformer"]'], ['set', '[data-Vp]', Math.min(240, Vp)], ['set', '[data-Np]', Math.min(20, Np / 100)], ['set', '[data-Ns]', Math.max(1, Math.min(20, Ns / 100))]],
+    steps: ['Ideal transformer: V<sub>s</sub> / V<sub>p</sub> = N<sub>s</sub> / N<sub>p</sub>.', `V<sub>s</sub> = ${Vp} × ${Ns} / ${Np} = <b>${f(t.Vs)} V</b> (${t.kind}).`],
+    load: [['radio', 'input[name="mode"][value="transformer"]'], ['set', '[data-Vp]', Vp], ['set', '[data-Np]', Np / 100], ['set', '[data-Ns]', Ns / 100]],
   };
 };
 
@@ -373,26 +390,28 @@ const threephase = (rng) => {
 const pid = (rng) => {
   const Kp = pick(rng, [2, 4, 5, 8, 10]);
   return {
-    question: `A drone's altitude uses a PD controller with <b>Kp = ${Kp}</b> (no integral term), thrust per unit mass u = Kp·e + Kd·ė, and g = 9.81 m/s². After it settles, how far below the target does it hover?`,
+    question: `A drone’s altitude uses a PD controller with <b>K<sub>p</sub> = ${Kp}</b> (no integral term), thrust per unit mass u = K<sub>p</sub>·e + K<sub>d</sub>·ė, and g = 9.81 m/s². After it settles, how far below the target does it hover?`,
     answer: GRAVITY / Kp,
     unit: 'm',
     tol: { rel: 0.01 },
-    steps: ['At rest, ė = 0 and the thrust must exactly balance gravity: u = g.', `With no integral term, u = Kp·e, so e = g / Kp = 9.81 / ${Kp} = <b>${f(GRAVITY / Kp, 3)} m</b>. (An I term would remove this.)`],
+    steps: ['At rest, ė = 0 and the thrust must exactly balance gravity: u = g.', `With no integral term, u = K<sub>p</sub>·e, so e = g / K<sub>p</sub> = 9.81 / ${Kp} = <b>${f(GRAVITY / Kp, 3)} m</b>. (An I term would remove this.)`],
     load: [['set', '[data-Kp]', Kp], ['set', '[data-Ki]', 0], ['set', '[data-Kd]', 4], ['click', '[data-restart]']],
   };
 };
 
 const sampling = (rng) => {
-  const fs = pick(rng, [8, 10, 12, 16, 20]);
-  const fsig = int(rng, Math.ceil(fs / 2) + 1, 2 * fs - 1);
+  // The model's signal slider stops at 12 Hz, so the signal stays ≤ 12 Hz and the loaded model matches the question.
+  const fs = pick(rng, [6, 8, 10, 12, 16]);
+  const hi = Math.min(12, 2 * fs - 1);
+  const fsig = int(rng, Math.ceil(fs / 2) + 1, hi);
   const al = aliasFrequency(fsig, fs);
   return {
     question: `A <b>${fsig} Hz</b> sine wave is sampled at <b>${fs} Hz</b>. What frequency do the samples appear to show?`,
     answer: al,
     unit: 'Hz',
     tol: { abs: 0.01 },
-    steps: [`Nyquist limit: fs/2 = ${fs / 2} Hz. ${fsig} Hz is above it, so it aliases.`, `Fold it: f<sub>alias</sub> = |f − k·fs| for the nearest k = ${Math.round(fsig / fs)}: |${fsig} − ${Math.round(fsig / fs) * fs}| = <b>${f(al)} Hz</b>.`],
-    load: [['set', '[data-f]', Math.min(12, fsig)], ['set', '[data-fs]', fs]],
+    steps: [`Nyquist limit: f<sub>s</sub>/2 = ${fs / 2} Hz. ${fsig} Hz is above it, so it aliases.`, `Fold it: f<sub>alias</sub> = |f − k·f<sub>s</sub>| for the nearest k = ${Math.round(fsig / fs)}: |${fsig} − ${Math.round(fsig / fs) * fs}| = <b>${f(al)} Hz</b>.`],
+    load: [['set', '[data-f]', fsig], ['set', '[data-fs]', fs]],
   };
 };
 
@@ -433,7 +452,7 @@ const enzymes = (rng) => {
     answer: v,
     unit: 'µmol/min',
     tol: { rel: 0.01 },
-    steps: ['Michaelis–Menten: v = V<sub>max</sub>[S] / (K<sub>m</sub> + [S]).', `v = ${Vmax} × ${S} / (${Km} + ${S}) = <b>${f(v)} µmol/min</b>.${S === Km ? ' (At [S] = Km the rate is exactly half of Vmax.)' : ''}`],
+    steps: ['Michaelis–Menten: v = V<sub>max</sub>[S] / (K<sub>m</sub> + [S]).', `v = ${Vmax} × ${S} / (${Km} + ${S}) = <b>${f(v)} µmol/min</b>.${S === Km ? ' (At [S] = K<sub>m</sub> the rate is exactly half of V<sub>max</sub>.)' : ''}`],
     load: [],
   };
 };

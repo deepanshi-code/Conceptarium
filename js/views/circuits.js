@@ -13,7 +13,7 @@ export function mountCircuits(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>DC Circuits</h2>
-      <p class="lede">Height here is <b>voltage</b>. The battery lifts charge up; each resistor is a slope back down (the voltage drop V = IR). Dots show the current: <b>in series</b> it's the same everywhere and the voltages add up; <b>in parallel</b> each branch gets the full voltage and the currents add up.</p>
+      <p class="lede">Height here is <b>voltage</b>. The battery lifts charge up; each resistor is a slope back down (the voltage drop V = IR). Dots show the current: <b>in series</b> it’s the same everywhere and the voltages add up; <b>in parallel</b> each branch gets the full voltage and the currents add up.</p>
 
       <div class="tabs" data-layouts>${Object.entries(LAYOUTS).map(([k, n]) => `<button data-layout="${k}">${n}</button>`).join('')}</div>
       <label class="slider-row wide"><span>Battery</span><input type="range" min="1" max="24" step="1" value="12" data-V><output data-V-out>12 V</output></label>
@@ -133,8 +133,8 @@ export function mountCircuits(root) {
     $('[data-table]').innerHTML = sol.parts.map((p, k) => `<tr><td style="color:#${new THREE.Color(RES_COLORS[k]).getHexString()}">R${k + 1}</td><td>${formatNumber(p.I, 2)}</td><td>${formatNumber(p.V, 2)}</td><td>${formatNumber(p.P, 2)}</td></tr>`).join('')
       + `<tr class="current"><td>Total</td><td>${formatNumber(sol.I, 2)}</td><td>${state.V}</td><td>${formatNumber(sol.I * state.V, 2)}</td></tr>`;
     const msg = {
-      series: `Same current (${formatNumber(sol.I, 2)} A) through all three. The drops add up to the battery: ${sol.parts.map((p) => formatNumber(p.V, 2)).join(' + ')} = ${state.V} V (<b>Kirchhoff's voltage law</b>). R<sub>eq</sub> = R1 + R2 + R3 = ${formatNumber(sol.Req, 2)} Ω.`,
-      parallel: `Each branch gets the full ${state.V} V. The currents add up at the junction: ${sol.parts.map((p) => formatNumber(p.I, 2)).join(' + ')} = ${formatNumber(sol.I, 2)} A (<b>Kirchhoff's current law</b>). R<sub>eq</sub> = ${formatNumber(sol.Req, 2)} Ω, smaller than any single resistor.`,
+      series: `Same current (${formatNumber(sol.I, 2)} A) through all three. The drops add up to the battery: ${sol.parts.map((p) => formatNumber(p.V, 2)).join(' + ')} = ${state.V} V (<b>Kirchhoff’s voltage law</b>). R<sub>eq</sub> = R1 + R2 + R3 = ${formatNumber(sol.Req, 2)} Ω.`,
+      parallel: `Each branch gets the full ${state.V} V. The currents add up at the junction: ${sol.parts.map((p) => formatNumber(p.I, 2)).join(' + ')} = ${formatNumber(sol.I, 2)} A (<b>Kirchhoff’s current law</b>). R<sub>eq</sub> = ${formatNumber(sol.Req, 2)} Ω, smaller than any single resistor.`,
       mixed: `R1 carries all the current; it then splits between R2 and R3 (more through the smaller one). R<sub>eq</sub> = R1 + (R2 ∥ R3) = ${formatNumber(sol.Req, 2)} Ω.`,
     }[state.layout];
     $('[data-msg]').innerHTML = msg;

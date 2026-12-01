@@ -96,7 +96,7 @@ export function mountCrystal(root) {
     }
     $('[data-msg]').innerHTML = found === lat.cn
       ? `✓ This atom touches <b>${found}</b> neighbours: the coordination number of ${state.key.toUpperCase()} is ${lat.cn}.`
-      : `Found ${found} neighbours here, but some are in the next cells. Turn on the <b>3 × 3 × 3 block</b> and click an atom in the middle: you'll find ${lat.cn}.`;
+      : `Found ${found} neighbours here, but some are in the next cells. Turn on the <b>3 × 3 × 3 block</b> and click an atom in the middle: you’ll find ${lat.cn}.`;
   }
 
   root.querySelectorAll('[data-lat]').forEach((b) => b.addEventListener('click', () => { state.key = b.dataset.lat; build(); }));

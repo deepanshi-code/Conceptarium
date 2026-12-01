@@ -17,7 +17,7 @@ export function mountPhotosynthesis(root) {
       <div class="formula">6CO₂ + 6H₂O <span class="dim">— light, chlorophyll →</span> C₆H₁₂O₆ + 6O₂</div>
 
       <h3>Conditions</h3>
-      <label class="slider-row wide"><span>Light</span><input type="range" min="0" max="100" step="1" value="60" data-light><output data-light-out>60%</output></label>
+      <label class="slider-row wide"><span>Light</span><input type="range" min="0" max="100" step="1" value="30" data-light><output data-light-out>30%</output></label>
       <label class="slider-row wide"><span>CO₂</span><input type="range" min="0" max="1200" step="20" value="400" data-co2><output data-co2-out>400 ppm</output></label>
       <label class="slider-row wide"><span>Temperature</span><input type="range" min="0" max="50" step="1" value="25" data-temp><output data-temp-out>25 °C</output></label>
 
@@ -31,7 +31,8 @@ export function mountPhotosynthesis(root) {
   const $ = (sel) => root.querySelector(sel);
   const stage = createStage($('[data-viewport]'), { cameraPosition: [0, 1.5, 9], axes: false, grid: false });
   const scene = stage.scene;
-  const state = { light: 60, co2: 400, temp: 25, rate: 0, limiting: '', glucose: 0 };
+  // Start light-limited at ambient CO₂ (light 0.3 < CO₂ 0.4), so raising the light speeds things up first.
+  const state = { light: 30, co2: 400, temp: 25, rate: 0, limiting: '', glucose: 0 };
 
   // A big leaf with a midrib, a sun, and stomata on the underside.
   const leafShape = new THREE.Shape();

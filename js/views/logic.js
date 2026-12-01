@@ -116,7 +116,12 @@ export function mountLogic(root) {
       const h = Math.max(0.95, g.in.length * 0.32);
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, h, 0.5), new THREE.MeshStandardMaterial({ color: GATE_COLORS[g.type], roughness: 0.35, metalness: 0.2 }));
       body.position.copy(pos[g.id]);
-      body.add(makeLabel(g.type, new THREE.Vector3(0, 0, 0.3), 0x0b0720, 'gate-label'));
+      // Dark text on the bright gates, white on the dark ones (AND, NAND, NOT), so the name stays readable.
+      // THREE.Color holds linear values, which is what relative luminance needs.
+      const base = new THREE.Color(GATE_COLORS[g.type]);
+      const lum = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b;
+      const dark = lum < 0.36;
+      body.add(makeLabel(g.type, new THREE.Vector3(0, 0, 0.3), dark ? 0xffffff : 0x0b0720, dark ? 'gate-label light' : 'gate-label'));
       board.add(body);
       g.in.forEach((src, k) => {
         const pinY = ((g.in.length - 1) / 2 - k) * (g.in.length > 2 ? 0.28 : 0.5);

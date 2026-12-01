@@ -22,7 +22,7 @@ export function mountSections(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Sections of Solids</h2>
-      <p class="lede">A <b>section</b> is the face you see after cutting a solid with a plane, drawn with hatching lines. Its <b>true shape</b> is that face seen straight on. Cutting a cone at different angles gives the conic sections; the plane's angle compared with the cone's side decides which one.</p>
+      <p class="lede">A <b>section</b> is the face you see after cutting a solid with a plane, drawn with hatching lines. Its <b>true shape</b> is that face seen straight on. Cutting a cone at different angles gives the conic sections; the plane’s angle compared with the cone’s side decides which one.</p>
 
       <h3>Solid</h3>
       <div class="tabs" data-solids>${Object.entries(SOLIDS).map(([k, s]) => `<button data-solid="${k}">${s.name}</button>`).join('')}</div>
@@ -173,14 +173,16 @@ export function mountSections(root) {
       else if (Math.abs(state.tilt - steep) < 1) name = 'Parabola';
       else if (state.tilt < steep) name = cutsEnd ? 'Ellipse, cut off by the base' : 'Ellipse';
       else name = 'Hyperbola';
-      insight = `The cone's side is at ${formatNumber(steep, 1)}° to the base. A flatter plane gives an ellipse, the same angle gives a parabola, and a steeper plane gives a hyperbola.`;
+      insight = `The cone’s side is at ${formatNumber(steep, 1)}° to the base. A flatter plane gives an ellipse, the same angle gives a parabola, and a steeper plane gives a hyperbola.`;
     } else if (s === 'cylinder') {
       name = state.tilt < 0.5 ? 'Circle' : state.tilt > 89.5 ? 'Rectangle' : cutsEnd ? 'Ellipse, cut off by an end' : 'Ellipse';
       insight = 'Tilting stretches the circle into an ellipse. The short axis stays equal to the diameter d, and the long axis grows to d / cos θ.';
     } else {
       name = `${simplify(poly).length}-sided polygon`;
       insight = s === 'pyramid' ? 'Cut parallel to the base and you get a smaller square. Each side of the section is where the plane crosses one face.'
-        : 'Every face the plane crosses adds one side, so a hex prism can give 4, 5 or 6 sides, or more when the cut also crosses an end.';
+        // Checked against simplify(poly).length over the whole tilt/height range: 6 sides, or 4 once the plane is
+        // within about 2° of upright. The plane here always passes through the axis point (0, h, 0).
+        : "Each side of the section is where the plane crosses one face. Here the plane always passes through the prism’s axis, so the section stays a hexagon; when the cut runs out through an end, that end face replaces the side face it cut off, so you still count 6 sides. Stand the plane upright (90°) and you get a rectangle. A plane placed anywhere can give 3 to 8 sides.";
     }
     $('[data-shape]').textContent = name;
     $('[data-insight]').innerHTML = insight;

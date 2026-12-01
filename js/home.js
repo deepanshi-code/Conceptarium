@@ -7,6 +7,7 @@ import { buildSky } from './sky.js';
 import { progressFor, summary, resetProgress } from './progress.js';
 import { COURSES } from './courses.js';
 import { hasPractice } from './practice/paths.js';
+import { scrollBehavior } from './motion.js';
 
 const TRY = ['sections', 'sorting', 'waves', 'structures/tree'];
 
@@ -14,7 +15,7 @@ export function mountHome(root) {
   const tryChips = TRY.map((path) => CATALOG.find((c) => c.path === path)).filter(Boolean);
   root.innerHTML = `
     <section class="hero">
-      <div class="hero-sky" data-sky></div>
+      <div class="hero-sky" data-sky aria-hidden="true"></div>
       <div class="hero-grid" data-tiles aria-hidden="true"></div>
       <div class="hero-copy">
         <p class="eyebrow blur-in" style="--d:0s"><span class="dot"></span>A planetarium for engineering concepts</p>
@@ -40,7 +41,8 @@ export function mountHome(root) {
         <h2>Every subject is a <em>constellation</em></h2>
         <p>Hover a star to see its name, click to open it. Drag to look around.</p>
       </div>
-      <div class="sky-frame reveal" data-map></div>
+      <p class="sr-only">The concept sky is a visual map of the same concepts listed below.</p>
+      <div class="sky-frame reveal" data-map aria-hidden="true"></div>
     </section>
 
     <section class="catalog" id="catalog">
@@ -77,7 +79,9 @@ export function mountHome(root) {
 
   // --- Cards -------------------------------------------------------------
   // With no search or filter, cards are grouped under a heading per subject; otherwise they form one grid.
-  const cardHtml = (c, i) => {
+  // Under a subject heading the subject tag on each card would only repeat it, so grouped cards leave it out.
+  // Card titles are h4: they sit under the page h2 ("Pick a concept") and the subject h3.
+  const cardHtml = (c, i, showSubject = true) => {
     const s = SUBJECTS[c.subject];
     const p = progressFor(c.path);
     const badge = p.quiz && p.quiz === p.quizTotal ? '<span class="card-badge gold">★ Mastered</span>' : p.visited ? '<span class="card-badge">✓ Explored</span>' : '';
@@ -85,9 +89,9 @@ export function mountHome(root) {
         <a class="card reveal" href="#/${c.path}" style="--c:${s.color}; --d:${(i % 4) * 0.06}s">
           <div class="card-top">
             <span class="card-icon" aria-hidden="true">${c.icon}</span>
-            <small>${s.name}</small>
+            ${showSubject ? `<small>${s.name}</small>` : ''}
           </div>
-          <h2>${c.title}</h2>
+          <h4 class="card-title">${c.title}</h4>
           <p>${c.idea ?? c.blurb}</p>
           <div class="card-foot"><span class="go">Explore →</span>${hasPractice(c.path) ? '<span class="card-badge practice">✎ Practice</span>' : ''}${badge}</div>
         </a>`;
@@ -105,7 +109,7 @@ export function mountHome(root) {
         return `
           <section class="subject-group" style="--c:${s.color}">
             <h3 class="subject-head">${s.name} <span>${members.length}</span></h3>
-            <div class="cards">${members.map(cardHtml).join('')}</div>
+            <div class="cards">${members.map((c, i) => cardHtml(c, i, false)).join('')}</div>
           </section>`;
       }).join('')
       : `<div class="cards">${list.map(cardHtml).join('')}</div>`;
@@ -138,12 +142,23 @@ export function mountHome(root) {
     $('[data-search]').value = q;
     state.query = q;
     renderCards();
-    $('#catalog').scrollIntoView({ behavior: 'smooth' });
+    $('#catalog').scrollIntoView({ behavior: scrollBehavior() });
   });
   root.querySelectorAll('[data-scroll]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
-    $(a.dataset.scroll).scrollIntoView({ behavior: 'smooth' });
+    $(a.dataset.scroll).scrollIntoView({ behavior: scrollBehavior() });
   }));
+
+  // The floating top bar docks to the top edge as a solid strip once the hero has scrolled away, so cards
+  // never show through it. #app is the scroll container here, not the window.
+  const hero = $('.hero');
+  const onScroll = () => document.body.classList.toggle('scrolled', root.scrollTop > hero.offsetHeight - 80);
+  root.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  // Section jumps (scrollIntoView) stop below the bar, whatever height it wraps to on this screen.
+  const bar = document.querySelector('.topbar');
+  const barSize = new ResizeObserver(() => root.style.setProperty('--home-bar-h', `${bar.offsetHeight + 14}px`));
+  if (bar) barSize.observe(bar);
 
   // 3D tilt: each card leans gently towards the pointer, and a soft glow in the subject colour follows the cursor. One delegated listener covers cards re-rendered by search.
   const MAX_TILT = 4; // degrees
@@ -185,12 +200,12 @@ export function mountHome(root) {
 
   // The two 3D skies compile their shaders when built, which briefly freezes the page. Under the welcome intro
   // that would make "hello" stutter, so they are built once the intro closes.
-  let hero = null;
+  let heroSky = null;
   let map = null;
   let gone = false;
   const build = () => {
-    if (gone || hero) return;
-    hero = buildSky($('[data-sky]'), { mode: 'hero', scrollEl: root });
+    if (gone || heroSky) return;
+    heroSky = buildSky($('[data-sky]'), { mode: 'hero', scrollEl: root });
     map = buildSky($('[data-map]'), { mode: 'map' });
   };
   if (document.body.classList.contains('welcome-open')) window.addEventListener('welcome-closed', build, { once: true });
@@ -199,7 +214,11 @@ export function mountHome(root) {
     gone = true;
     window.removeEventListener('welcome-closed', build);
     revealer.disconnect();
-    hero?.dispose();
+    root.removeEventListener('scroll', onScroll);
+    barSize.disconnect();
+    root.style.removeProperty('--home-bar-h');
+    document.body.classList.remove('scrolled');
+    heroSky?.dispose();
     map?.dispose();
   };
 }

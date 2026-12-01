@@ -15,13 +15,18 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 /**
  * Cell made from two metals in 1 M-ish solutions of their ions. The metal with the lower E° is the anode
  * (oxidised, loses mass); the other is the cathode. Nernst equation at 25 °C: E = E° − (0.0592 / n) log₁₀ Q.
+ * Same metal on both sides is a concentration cell: E° = 0 and the dilute side is the anode, so
+ * E = (0.0592 / z) log₁₀(c_high / c_low) ≥ 0. `anodeSide` says which beaker ('left' = m1) is the anode.
  */
 export function cell(m1, c1, m2, c2) {
-  const [anode, ca, cathode, cc] = METALS[m1].E <= METALS[m2].E ? [m1, c1, m2, c2] : [m2, c2, m1, c1];
+  const E1 = METALS[m1].E;
+  const E2 = METALS[m2].E;
+  const m1IsAnode = E1 < E2 || (E1 === E2 && c1 <= c2);
+  const [anode, ca, cathode, cc] = m1IsAnode ? [m1, c1, m2, c2] : [m2, c2, m1, c1];
   const za = METALS[anode].z;
   const zc = METALS[cathode].z;
   const n = (za * zc) / gcd(za, zc); // electrons transferred in the balanced equation
   const E0 = METALS[cathode].E - METALS[anode].E;
   const Q = ca ** (n / za) / cc ** (n / zc);
-  return { anode, cathode, n, E0, Q, E: E0 - (0.0592 / n) * Math.log10(Q) };
+  return { anode, cathode, anodeSide: m1IsAnode ? 'left' : 'right', n, E0, Q, E: E0 - (0.0592 / n) * Math.log10(Q) };
 }

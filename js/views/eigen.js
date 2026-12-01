@@ -22,7 +22,7 @@ const PRESETS = {
   nonsymmetric: {
     name: 'Non-symmetric',
     matrix: [[1, 1, 0], [0, 2, 0], [0, 0, 1.5]],
-    notice: 'Eigenvectors still exist, but they are no longer perpendicular. Compare the angle between the gold lines with the symmetric preset.',
+    notice: 'The x and (1,1,0) eigenvectors now meet at 45°, not 90°: without symmetry, eigenvectors need not be perpendicular.',
   },
   shear: {
     name: 'Shear',
@@ -65,7 +65,7 @@ export function mountEigen(root) {
 
       <div class="field">
         <div class="row-between"><span>Transform progress <em>t</em></span><output data-t-out>1.00</output></div>
-        <input type="range" min="0" max="1" step="0.01" value="1" data-t>
+        <input type="range" min="0" max="1" step="0.01" value="1" data-t aria-label="Transform progress t">
         <button class="btn" data-play>▶ Play I → A</button>
       </div>
 

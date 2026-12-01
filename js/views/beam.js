@@ -9,7 +9,17 @@ import { html, formatNumber } from '../ui.js';
 const WORLD_L = 8; // the beam is always drawn this long, whatever the span
 const SFD_Z = -1.8;
 const BMD_Z = -3.6;
+// The fins are also stacked in height, so the rear BMD never hides behind the SFD from the default view.
+// Each fin spans its base ± FIN_H (a cantilever's moment is negative), so the gap between the bases must
+// cover 2 × FIN_H plus room for the SFD title and a cantilever's "−M" label hanging below the BMD: the
+// BMD's lowest point (4.8 − 1.4 = 3.4) stays well above the SFD's top (0.9 + 1.4 = 2.3).
+const FIN_H = 1.4; // the largest |V| or |M| is drawn this tall
+const SFD_Y = 0.9;
+const BMD_Y = 4.8;
 const EI = 10000; // kN·m², roughly a medium steel I-section (E = 200 GPa, I ≈ 5000 cm⁴)
+
+// formatNumber with a real minus sign: hogging moments and downward reactions are negative.
+const signed = (x) => formatNumber(x).replace('-', '−');
 
 export function mountBeam(root) {
   root.innerHTML = html`
@@ -47,8 +57,8 @@ export function mountBeam(root) {
   `;
 
   const $ = (sel) => root.querySelector(sel);
-  const stage = createStage($('[data-viewport]'), { cameraPosition: [-3, 4.5, 10.5], axes: false, grid: false });
-  stage.controls.target.set(0, 0.3, -1.6);
+  const stage = createStage($('[data-viewport]'), { cameraPosition: [-3, 6.8, 12.5], axes: false, grid: false });
+  stage.controls.target.set(0, 2, -1.6); // centred on the beam-SFD-BMD stack
   const state = { type: 'simply', L: 6, P: 20, a: 0.5, udl: false, w: 4 };
   const dynamic = new THREE.Group();
   stage.scene.add(dynamic);
@@ -61,10 +71,11 @@ export function mountBeam(root) {
   const ghost = new THREE.Mesh(new THREE.BoxGeometry(WORLD_L, 0.32, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.08 }));
   stage.scene.add(ghost);
 
-  // Floor planes for the two diagrams, with titles.
-  for (const [z, title] of [[SFD_Z, 'Shear force diagram  V (kN)'], [BMD_Z, 'Bending moment diagram  M (kN·m)']]) {
-    const axis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-WORLD_L / 2, 0, z), new THREE.Vector3(WORLD_L / 2, 0, z)]), new THREE.LineBasicMaterial({ color: 0x555555 }));
-    const label = makeLabel(title, new THREE.Vector3(-WORLD_L / 2, 1.9, z), 0x9a9a9a, 'chart-label');
+  // Axis lines for the two diagrams, with titles. Each title sits just above its own fin's tallest
+  // possible point, so the two titles are separated by the fin offset itself and cannot run together.
+  for (const [y, z, title] of [[SFD_Y, SFD_Z, 'Shear force diagram  V (kN)'], [BMD_Y, BMD_Z, 'Bending moment diagram  M (kN·m)']]) {
+    const axis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-WORLD_L / 2, y, z), new THREE.Vector3(WORLD_L / 2, y, z)]), new THREE.LineBasicMaterial({ color: 0x555555 }));
+    const label = makeLabel(title, new THREE.Vector3(-WORLD_L / 2, y + FIN_H + 0.5, z), 0x9a9a9a, 'chart-label');
     label.center.set(0, 1); // anchored at its left end, above the diagram, so it never runs off-screen
     stage.scene.add(axis, label);
   }
@@ -104,7 +115,13 @@ export function mountBeam(root) {
       handle.position.set(wx(a), top + len / 2, 0);
       dynamic.add(arrow, handle);
       state.loadHandle = handle;
-      dynamic.add(makeLabel(`P = ${state.P} kN`, new THREE.Vector3(wx(a), top + len + 0.25, 0), 0xff8a8a, 'chart-label'));
+      // Beside the arrow tail rather than centred over it, so the SFD's jump line (at the same x) cannot cut it.
+      // It goes on the side towards the nearer end of the span; the UDL label sits at the far end.
+      const pRight = state.a >= 0.5;
+      // Its bottom edge sits at the tail (center.y = 1), which keeps it above a negative SFD plateau's label.
+      const pLabel = makeLabel(`P = ${state.P} kN`, new THREE.Vector3(wx(a) + (pRight ? 0.25 : -0.25), top + len + 0.1, 0), 0xff8a8a, 'chart-label');
+      pLabel.center.set(pRight ? 0 : 1, 1);
+      dynamic.add(pLabel);
     }
     if (state.udl) {
       for (let i = 0; i <= 16; i++) {
@@ -113,22 +130,45 @@ export function mountBeam(root) {
         const top = 0.16 + r.y[k] * exaggeration;
         dynamic.add(new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(wx(x), top + 0.55, 0.12), 0.55, 0x5c9dff, 0.14, 0.08));
       }
-      dynamic.add(makeLabel(`w = ${state.w} kN/m`, new THREE.Vector3(0, 0.95, 0.12), 0x8ab8ff, 'chart-label'));
+      // At the end of the span away from the point load, so it never sits on top of the "P = …" label.
+      const farLeft = state.a >= 0.5;
+      const wLabel = makeLabel(`w = ${state.w} kN/m`, new THREE.Vector3(farLeft ? -WORLD_L / 2 : WORLD_L / 2, 0.95, 0.12), 0x8ab8ff, 'chart-label');
+      wLabel.center.set(farLeft ? 0 : 1, 0);
+      dynamic.add(wLabel);
     }
 
-    // Diagrams scaled so their largest value is about 1.4 units tall.
-    drawDiagram(dynamic, r.x.map(wx), r.V, SFD_Z, 0x5c9dff, 0xff8a5c);
-    drawDiagram(dynamic, r.x.map(wx), r.M, BMD_Z, 0xb197fc, 0xff5c8a);
+    // Diagrams scaled so their largest value is FIN_H units tall, each on its own base height.
+    drawDiagram(dynamic, r.x.map(wx), r.V, SFD_Y, SFD_Z, 0x5c9dff, 0xff8a5c);
+    drawDiagram(dynamic, r.x.map(wx), r.M, BMD_Y, BMD_Z, 0xb197fc, 0xff5c8a);
     const vPeak = r.maxShear;
     const mPeak = r.maxMoment;
-    const vs = 1.4 / Math.max(1e-9, Math.max(...r.V.map(Math.abs)));
-    const ms = 1.4 / Math.max(1e-9, Math.max(...r.M.map(Math.abs)));
-    dynamic.add(makeLabel(`${formatNumber(vPeak.value)} kN`, new THREE.Vector3(wx(vPeak.x), vPeak.value * vs + Math.sign(vPeak.value || 1) * 0.25, SFD_Z), 0x8ab8ff, 'chart-label'));
-    dynamic.add(makeLabel(`${formatNumber(mPeak.value)} kN·m`, new THREE.Vector3(wx(mPeak.x), mPeak.value * ms + Math.sign(mPeak.value || 1) * 0.25, BMD_Z), 0xd6c8ff, 'chart-label'));
+    const vs = FIN_H / Math.max(1e-9, Math.max(...r.V.map(Math.abs)));
+    const ms = FIN_H / Math.max(1e-9, Math.max(...r.M.map(Math.abs)));
+    // Peak values sit just to the right of the apex, clear of the apex itself and of the dashed marker.
+    // They are nudged a little off the curve so it does not strike through them: the SFD's peak is a flat
+    // plateau, so its label tucks just inside the fin (towards the baseline, away from the title row and the
+    // beam); the BMD's peak is a corner, so its label sits just outside it, where the fin is empty.
+    // A zero peak (load right over a support) has no fin to label; the results panel still shows it.
+    // A peak at the right-hand support is labelled on its left instead, so the text stays over the span
+    // rather than hanging past the beam end (where it would also meet the "P = …" label).
+    const peakLabel = (text, x, y, nudge, z, color) => {
+      const atRightEnd = x > WORLD_L / 2 - 0.5;
+      const label = makeLabel(text, new THREE.Vector3(x + (atRightEnd ? -0.3 : 0.3), y + nudge, z), color, 'chart-label');
+      label.center.set(atRightEnd ? 1 : 0, 0.5);
+      dynamic.add(label);
+    };
+    if (Math.abs(vPeak.value) >= 0.005) peakLabel(`${signed(vPeak.value)} kN`, wx(vPeak.x), SFD_Y + vPeak.value * vs, -Math.sign(vPeak.value) * 0.18, SFD_Z, 0x8ab8ff);
+    if (Math.abs(mPeak.value) >= 0.005) peakLabel(`${signed(mPeak.value)} kN·m`, wx(mPeak.x), BMD_Y + mPeak.value * ms, Math.sign(mPeak.value) * 0.12, BMD_Z, 0xd6c8ff);
 
-    // Where V crosses zero, M peaks: a vertical marker through beam, SFD and BMD.
+    // Where V crosses zero, M peaks: a marker at one x that rises from the beam, through the full height
+    // of the SFD fin and then of the BMD fin, so the zero crossing and the moment peak line up.
     for (const x0 of r.zeroShear) {
-      const pts = [new THREE.Vector3(wx(x0), -1.6, BMD_Z), new THREE.Vector3(wx(x0), 1.6, BMD_Z), new THREE.Vector3(wx(x0), 1.6, 0.3)];
+      const X = wx(x0);
+      const pts = [
+        new THREE.Vector3(X, 0.3, 0.3),
+        new THREE.Vector3(X, SFD_Y - FIN_H, SFD_Z), new THREE.Vector3(X, SFD_Y + FIN_H, SFD_Z),
+        new THREE.Vector3(X, BMD_Y - FIN_H, BMD_Z), new THREE.Vector3(X, BMD_Y + FIN_H, BMD_Z),
+      ];
       const marker = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xffd9a8, dashSize: 0.1, gapSize: 0.08 }));
       marker.computeLineDistances();
       dynamic.add(marker);
@@ -141,8 +181,8 @@ export function mountBeam(root) {
     const f = formatNumber;
     const { RA, RB, MA } = r.reactions;
     const rows = state.type === 'simply'
-      ? [['Reaction at A', `${f(RA)} kN`], ['Reaction at B', `${f(RB)} kN`]]
-      : [['Wall reaction', `${f(RA)} kN`], ['Wall moment', `${f(MA)} kN·m`]];
+      ? [['Reaction at A', `${signed(RA)} kN`], ['Reaction at B', `${signed(RB)} kN`]]
+      : [['Wall reaction', `${signed(RA)} kN`], ['Wall moment', `${signed(MA)} kN·m`]];
     rows.push(
       ['Max shear |V|', `${f(Math.abs(r.maxShear.value))} kN`],
       ['Max moment |M|', `${f(Math.abs(r.maxMoment.value))} kN·m at x = ${f(r.maxMoment.x)} m`],
@@ -153,7 +193,15 @@ export function mountBeam(root) {
     $('[data-results]').innerHTML = rows.map(([k, v]) => `<div class="row-between"><span>${k}</span><strong>${v}</strong></div>`).join('');
     $('[data-insight]').innerHTML = state.type === 'simply'
       ? 'The dashed marker is where the shear force crosses zero: exactly where the bending moment peaks. That is the section to design for. Slide the load: with only a point load, the peak always sits under the load.'
-      : 'A cantilever hogs: the moment is negative everywhere and largest at the wall, which is why cantilevers are deepest at the support. Sag grows with L³: double the span and the tip deflects 8× as much.';
+      : `A cantilever hogs: the moment is negative everywhere and largest at the wall, which is why cantilevers are deepest at the support. ${cantileverSagNote()}`;
+  }
+
+  // How tip sag scales with span depends on the loads: PL³/3EI for a point load, wL⁴/8EI for a UDL.
+  // With both, each share scales on its own, so the total lies between the two factors.
+  function cantileverSagNote() {
+    if (!state.udl) return 'Sag grows with L³: double the span and the tip deflects 8× as much (PL³/3EI for a tip load).';
+    if (state.P === 0) return 'Sag grows with L⁴: double the span and the tip deflects 16× as much (wL⁴/8EI).';
+    return "The point load’s share of the sag grows with L³ (8× for double the span) and the UDL’s with L⁴ (16×), so the total grows by between 8× and 16×.";
   }
 
   // --- Wiring --------------------------------------------------------------
@@ -227,20 +275,20 @@ function drawSupports(group, type) {
 }
 
 // A filled "fin" for V(x) or M(x): positive parts and negative parts in different colours.
-function drawDiagram(group, xs, values, z, posColor, negColor) {
+function drawDiagram(group, xs, values, baseY, z, posColor, negColor) {
   const peak = Math.max(1e-9, ...values.map(Math.abs));
-  const scale = 1.4 / peak;
+  const scale = FIN_H / peak;
   for (const [sign, color] of [[1, posColor], [-1, negColor]]) {
     const shape = new THREE.Shape();
     shape.moveTo(xs[0], 0);
     xs.forEach((x, i) => shape.lineTo(x, sign > 0 ? Math.max(0, values[i]) * scale : Math.min(0, values[i]) * scale));
     shape.lineTo(xs.at(-1), 0);
     const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
-    mesh.position.z = z;
+    mesh.position.set(0, baseY, z);
     group.add(mesh);
   }
   const curve = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(xs.map((x, i) => new THREE.Vector3(x, values[i] * scale, z))),
+    new THREE.BufferGeometry().setFromPoints(xs.map((x, i) => new THREE.Vector3(x, baseY + values[i] * scale, z))),
     new THREE.LineBasicMaterial({ color: 0xffffff }),
   );
   group.add(curve);

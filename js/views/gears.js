@@ -122,7 +122,7 @@ export function mountGears(root) {
       row('Torque multiplied by', `× ${formatNumber(r, 2)}`),
     ].join('');
     let msg;
-    if (state.mode === 'compound') msg = `Compound train: B and C share a shaft, so the ratios multiply: (${T[1]}/${T[0]}) × (${T[3]}/${T[2]}) = <b>${formatNumber(r, 2)}</b>. That's how clocks and gearboxes get big ratios in a small space.`;
+    if (state.mode === 'compound') msg = `Compound train: B and C share a shaft, so the ratios multiply: (${T[1]}/${T[0]}) × (${T[3]}/${T[2]}) = <b>${formatNumber(r, 2)}</b>. That’s how clocks and gearboxes get big ratios in a small space.`;
     else if (T.length >= 3) msg = `The middle gear${T.length > 3 ? 's are idlers' : ' is an <b>idler</b>'}: ${T.length > 3 ? 'they' : 'it'} change${T.length > 3 ? '' : 's'} the direction but not the overall ratio, which is just ${T.at(-1)} / ${T[0]}.`;
     else msg = r > 1 ? 'Small gear drives big gear: <b>slower, stronger</b>. That is a reduction, as in a cycle’s low gear.' : r < 1 ? 'Big gear drives small gear: <b>faster, weaker</b>, as in a hand drill.' : 'Equal gears: same speed, opposite direction.';
     $('[data-msg]').innerHTML = msg;

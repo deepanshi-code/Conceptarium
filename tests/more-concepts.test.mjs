@@ -56,12 +56,19 @@ test('packet journey: headers wrap on the way down, unwrap fully at the receiver
   for (const key of Object.keys(MODELS)) {
     const steps = journey(key);
     const { layers, networkLayer } = MODELS[key];
-    assert.equal(steps.find((s) => s.node === 'wire1').headers.length, layers.length);
+    // Only layers that really add a header count: the physical layer sends bits, it adds no 'BITS' header.
+    assert.equal(steps.find((s) => s.node === 'wire1').headers.length, layers.filter((l) => l.header).length);
+    assert.ok(steps.every((s) => !s.headers.includes('BITS') && !s.headers.includes(null)));
+    assert.ok(layers.every((l) => l.pdu));
     assert.deepEqual(steps.at(-1).headers, []);
     assert.equal(Math.min(...steps.filter((s) => s.node === 'router').map((s) => s.layer)), networkLayer);
     // When the router decides where to send it, the outermost header is the one it reads: IP.
     assert.equal(steps.find((s) => s.action === 'route').headers.at(-1), 'IP');
   }
+  // OSI's physical layer encodes at the sender and decodes at the router and receiver, without touching headers.
+  const osi = journey('osi');
+  assert.deepEqual(osi.filter((s) => s.layer === 6).map((s) => `${s.node}:${s.action}`),
+    ['sender:encode', 'wire1:travel', 'router:decode', 'router:encode', 'wire2:travel', 'receiver:decode']);
 });
 
 test('bracket checker', () => {

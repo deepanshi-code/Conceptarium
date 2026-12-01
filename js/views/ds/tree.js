@@ -1,16 +1,15 @@
-// Tab: binary search tree with AVL balancing, optionally compared against a plain BST in a plane behind it.
+// Tab: binary search tree with AVL balancing, optionally compared against a plain BST beside it.
 import * as avl from '../../ds/avl.js';
 import { readInt, randomInts, stat } from './common.js';
 
 const X_GAP = 1.1;
 const Y_GAP = 1.5;
-const BST_PLANE_Z = -7;
-const BST_PLANE_X = 4; // shifted sideways so the two trees do not hide each other
+const PAIR_GAP = 1.5; // space between the AVL tree and the plain BST on each side of x = 0
 
 export const treeTab = {
   key: 'tree',
   label: 'BST / AVL',
-  view: [-0.45, 0.3, 1], // slightly from the side, so the height bars and the BST plane behind are visible
+  view: [0, 0.15, 1], // almost head-on, so the two trees side by side never hide each other
   intro: 'A <b>binary search tree</b> keeps smaller keys on the left and larger on the right, so search takes <em>height</em> steps. An <b>AVL tree</b> rotates after each change to keep the height near log₂ n. The number above each node is its <b>balance factor</b>, and the bar behind it is its <b>subtree height</b>.',
 
   mount(ctx) {
@@ -31,7 +30,7 @@ export const treeTab = {
         <button class="btn small secondary" data-op="random">Insert 8 random</button>
         <button class="btn small secondary" data-op="reset">Clear</button>
       </div>
-      <label class="check"><input type="checkbox" data-compare checked> Show a plain BST behind (same keys, no balancing)</label>
+      <label class="check"><input type="checkbox" data-compare checked> Show a plain BST beside it (same keys, no balancing)</label>
     `;
     const $ = (sel) => ctx.controls.querySelector(sel);
     const compare = () => $('[data-compare]').checked;
@@ -97,7 +96,7 @@ export const treeTab = {
         ${stat('AVL height', avl.treeHeight(tree.root))}
         ${stat('Plain BST height', avl.treeHeight(plain.root))}
         ${stat('Best possible ⌈log₂(n+1)⌉', n ? Math.ceil(Math.log2(n + 1)) : 0)}
-        <p class="hint">An AVL tree's height is at most about 1.44 log₂ n, so search, insert and delete are all O(log n).</p>`);
+        <p class="hint">An AVL tree’s height is at most about 1.44 log₂ n, so search, insert and delete are all O(log n).</p>`);
     }
 
     tree = avl.createTree();
@@ -122,6 +121,7 @@ function layoutTree(snap, { prefix, x0 = 0, z, highlight, color, details }) {
   const edges = [];
   const items = [];
   let order = 0;
+  let root = null;
   (function walk(n, depth) {
     if (!n) return 0;
     const item = { n, depth };
@@ -136,11 +136,13 @@ function layoutTree(snap, { prefix, x0 = 0, z, highlight, color, details }) {
 
   for (const it of items) {
     const bad = Math.abs(it.bf) > 1;
+    const pos = [x0 + (it.x - (items.length - 1) / 2) * X_GAP, 5 - it.depth * Y_GAP, z];
+    if (it.depth === 0) root = pos;
     nodes.push({
       id: prefix + it.n.id,
       kind: 'ball',
       size: 0.36,
-      pos: [x0 + (it.x - (items.length - 1) / 2) * X_GAP, 5 - it.depth * Y_GAP, z],
+      pos,
       label: it.n.key,
       tag: details ? `<span class="bf${bad ? ' bad' : ''}">${it.bf > 0 ? '+' : ''}${it.bf}</span>` : null,
       pillar: details ? it.height * 0.45 : null,
@@ -149,16 +151,22 @@ function layoutTree(snap, { prefix, x0 = 0, z, highlight, color, details }) {
     });
     for (const child of [it.n.left, it.n.right]) if (child) edges.push({ from: prefix + it.n.id, to: prefix + child.id, color: 0x55607a });
   }
-  return { nodes, edges };
+  return { nodes, edges, root: root ?? [x0, 5, z] };
 }
 
+// Width of a tree laid out by layoutTree: one X_GAP per in-order slot.
+const treeWidth = (snap) => Math.max(0, avl.size(snap) - 1) * X_GAP;
+
 function layout(snap, highlight, plainSnap) {
-  const main = layoutTree(snap, { prefix: '', z: 0, highlight, color: 0x3a5a8c, details: true });
-  if (!plainSnap) return main;
-  const other = layoutTree(plainSnap, { prefix: 'bst-', x0: BST_PLANE_X, z: BST_PLANE_Z, highlight: {}, color: 0x4a4f63, details: false });
+  if (!plainSnap) return layoutTree(snap, { prefix: '', z: 0, highlight, color: 0x3a5a8c, details: true });
+  // Side by side in one plane, recomputed every time: sorted input turns the plain BST into a long chain.
+  const main = layoutTree(snap, { prefix: '', x0: -(treeWidth(snap) / 2 + PAIR_GAP), z: 0, highlight, color: 0x3a5a8c, details: true });
+  const other = layoutTree(plainSnap, { prefix: 'bst-', x0: treeWidth(plainSnap) / 2 + PAIR_GAP, z: 0, highlight: {}, color: 0x4a4f63, details: false });
+  // Each caption sits above its own tree's root, so it always names the right tree.
+  const caption = ([x, y, z]) => [x, y + 1.3, z];
   const labels = [
-    { id: 'lbl-avl', kind: 'marker', pos: [0, 6.3, 0], label: 'AVL tree' },
-    { id: 'lbl-bst', kind: 'marker', pos: [BST_PLANE_X, 6.3, BST_PLANE_Z], label: 'Plain BST' },
+    { id: 'lbl-avl', kind: 'marker', pos: caption(main.root), label: 'AVL tree' },
+    { id: 'lbl-bst', kind: 'marker', pos: caption(other.root), label: 'Plain BST' },
   ];
   return { nodes: [...main.nodes, ...other.nodes, ...labels], edges: [...main.edges, ...other.edges] };
 }

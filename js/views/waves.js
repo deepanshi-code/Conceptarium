@@ -13,7 +13,7 @@ export function mountWaves(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Wave Interference</h2>
-      <p class="lede">Two sources make ripples of the same wavelength λ. At each point, the waves arrive having travelled different distances. If the <b>path difference</b> is a whole number of λ they add up (bright stripes); if it is a half-number they cancel (dark, calm stripes). The same maths explains Young's double slit.</p>
+      <p class="lede">Two sources make ripples of the same wavelength λ. At each point, the waves arrive having travelled different distances. If the <b>path difference</b> is a whole number of λ they add up (bright stripes); if it is a whole number plus a half, (n + ½)λ, such as ½λ, 1½λ or 2½λ, they cancel (dark, calm stripes). The same maths explains Young’s double slit.</p>
 
       <h3>Sources</h3>
       <div class="segmented" role="radiogroup">

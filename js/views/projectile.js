@@ -16,7 +16,7 @@ export function mountProjectile(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Projectile Motion</h2>
-      <p class="lede">Once launched, only gravity acts (without air). So the <b>horizontal speed vₓ never changes</b>, while the <b>vertical speed v_y</b> drops by g every second, hits zero at the top, and grows again on the way down. Range R = v² sin 2θ / g.</p>
+      <p class="lede">Once launched, only gravity acts (without air). So the <b>horizontal speed vₓ never changes</b>, while the <b>vertical speed v<sub>y</sub></b> drops by g every second, hits zero at the top, and grows again on the way down. Range R = v² sin 2θ / g.</p>
 
       <h3>Planet</h3>
       <div class="tabs" data-planets>${Object.entries(PLANETS).map(([k, p]) => `<button data-planet="${k}">${p.name}</button>`).join('')}</div>
@@ -85,7 +85,7 @@ export function mountProjectile(root) {
   Object.values(arrows).forEach((a) => { a.visible = false; scene.add(a); });
   const arrowLabels = {
     vx: makeLabel('vₓ', new THREE.Vector3(), 0xff8a8a, 'chart-label'),
-    vy: makeLabel('v_y', new THREE.Vector3(), 0x8af0a8, 'chart-label'),
+    vy: makeLabel('vy', new THREE.Vector3(), 0x8af0a8, 'chart-label'),
   };
   Object.values(arrowLabels).forEach((l) => { l.visible = false; scene.add(l); });
 
@@ -158,7 +158,7 @@ export function mountProjectile(root) {
     $('[data-insight]').innerHTML = state.drag ? 'With air resistance the arc is no longer symmetric: it comes down steeper than it went up, and the best angle drops below 45°.'
       : state.h0 > 0 ? 'From a cliff, the best angle is <b>less than 45°</b>: the ball already has extra time to fall.'
         : sameRange ? 'Try <b>30°</b> then <b>60°</b>: same range! Angles that add up to 90° land in the same place.'
-          : 'Watch the red arrow vₓ: it never changes. Only the green v_y does.';
+          : 'Watch the red arrow vₓ: it never changes. Only the green v<sub>y</sub> does.';
   }
 
   root.querySelectorAll('[data-planet]').forEach((b) => b.addEventListener('click', () => {

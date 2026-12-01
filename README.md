@@ -2,6 +2,10 @@
 
 > See the concepts you were told to imagine.
 
+**Live site:** https://deepanshi-code.github.io/Conceptarium/ (free, no sign-up, works offline once opened)
+
+[![Conceptarium: 58 interactive 3D models of engineering concepts](icons/og-image.png)](https://deepanshi-code.github.io/Conceptarium/)
+
 Interactive 3D visualizations of engineering concepts that are hard to understand by imagination alone. Built for B.Tech and BCA students.
 
 The landing page has a northern-lights hero with a 3D planet horizon, a "concept sky" where each subject is a constellation of clickable stars, and a searchable catalog of 3D-tilting cards. Inside each concept you can drag and click the 3D objects directly.
@@ -88,7 +92,7 @@ ES modules need a local server (opening `index.html` directly won't work):
 python serve.py
 ```
 
-Then open http://localhost:5173. `serve.py` is Python's built-in server plus "don't cache" headers, so a normal refresh always shows your latest edits.
+Then open http://localhost:5173 (the default port; `python serve.py 5175` picks another). `serve.py` is Python's built-in server plus "don't cache" headers, so a normal refresh always shows your latest edits.
 
 ## Tests
 
@@ -103,63 +107,70 @@ npm test
 ## Project structure
 
 ```
-index.html          entry point + Three.js import map (CDN, no build step)
-css/style.css
-js/main.js          hash router + breadcrumbs / next-prev / coach
-js/catalog.js       every concept: subject, blurb, "Start here" steps (drives home, search, navigation)
-js/home.js          landing page: hero, concept-sky section, searchable catalog
-js/sky.js           3D skies: aurora + planet horizon (hero) and clickable constellations (map)
-js/interact.js      drag / click helper for 3D scenes
-serve.py            dev server with no-cache headers
-js/coach.js         "Start here" onboarding card
-js/mech/beam.js     reactions, V(x), M(x), deflection by double integration
-js/maths/fourier.js Fourier coefficients and partial sums
-js/views/drawing.js, development.js, sections.js, beam.js, fourier.js
-js/views/sorting.js, scheduling.js, efield.js, waves.js
-js/views/projectile.js, logic.js, hanoi.js, stackqueue.js, network.js
-js/phys/projectile.js  trajectory with optional v² drag (RK2)
-js/digital/logic.js    gates and combinational circuits, truth tables
-js/digital/sequential.js  flip-flops, register, shift register, counter
-js/views/sequential.js   clock, flip-flops and the timing diagram
-js/algo/hanoi.js       moves with the recursion call stack
-js/net/packet.js       encapsulation steps through sender, router, receiver
-js/views/search.js, shm.js, perceptron.js, paging.js
-js/algo/search.js, js/phys/shm.js, js/ml/perceptron.js, js/os/paging.js
-js/quiz.js             "Check yourself" questions for every concept
-js/progress.js         explored / mastered progress (localStorage)
-js/palette.js          Ctrl K quick search
-js/toolbar.js          reset view, fullscreen, screenshot
-js/practice.js, js/practice/problems.js, more.js   practice problems: generators, checking, worked steps, load into model
-js/courses.js          concept → course mapping
-js/share.js            shareable links (settings + practice seed) and report-a-mistake links
-js/chem/orbitals.js, vsepr.js, crystal.js   electron configuration, VSEPR geometry, unit cells
-js/mech/gears.js, slidercrank.js            gear trains, piston kinematics, four-stroke timing
-js/bio/dna.js                               genetic code, transcription, translation, mutations
-js/chem/periodic.js, bonding.js, gas.js, electrochem.js   element data, bond types, PV = nRT, cell EMF
-js/bio/heart.js, cellcycle.js, replication.js, neuron.js  circulation route, mitosis stages, replication, action potential
-js/bio/processes.js        photosynthesis, breathing, meiosis and enzyme models
-js/chem/kinetics.js, acidbase.js   Arrhenius / Maxwell–Boltzmann, pH and titration
-js/elec/circuits.js, machines.js, pid.js   resistor networks, induction / transformer / three-phase, PID drone
-js/civil/truss.js, fluid.js        method-of-joints solver (Gaussian elimination), Venturi flow
-js/mech/material.js                stress–strain curves and toughness
-js/ece/signals.js                  aliasing, Shockley diode, depletion width
-js/views/orbitals.js, vsepr.js, crystal.js, gears.js, engine.js, dna.js, cell.js
-js/ds/brackets.js      balanced-bracket check with a stack
-js/algo/sort.js     sorting algorithms that record every step
-js/os/schedule.js   FCFS / SJF / SRTF / Round Robin / Priority
-js/phys/field.js    potential, field and field-line tracing for point charges
-js/stage.js         shared renderer, cameras, orbit controls, axes, labels
-js/linalg.js        3x3 determinant, cubic solver, eigenvalues/eigenspaces
-js/optim.js         loss surfaces (analytic gradients) + GD / Momentum / Adam
-js/ui.js            DOM helpers (matrix inputs, matrix display)
-js/views/eigen.js
-js/views/transforms.js
-js/views/descent.js
-js/views/structures.js  DS shell: tabs + step-by-step frame player
-js/views/ds/*.js    one file per DS tab (controls + layout)
-js/ds/renderer.js   animated node/edge renderer (tweens nodes by id between frames)
-js/ds/avl.js, heap.js, bplus.js, memory.js, graph.js, hash.js   pure DS logic that returns animation frames
-tests/*.test.mjs
+Entry
+  index.html             page shell, meta tags, Three.js import map (CDN, no build step)
+  css/style.css          all styles (dark aurora theme)
+  js/boot.js             starts the welcome intro before the rest of the app has loaded
+  js/main.js             hash router (ROUTES), concept layout, breadcrumbs, next / previous
+
+App shell
+  js/home.js             landing page: hero, concept sky, searchable catalog
+  js/welcome.js          "hello" intro and welcome screen
+  js/tour.js             10-step guided tour
+  js/ask.js              Ask panel; js/ask/engine.js is its BM25 search engine
+  js/palette.js          Ctrl K quick search
+  js/toolbar.js          reset view, full screen, save image, share
+  js/coach.js            "Start here" card
+
+Install and offline
+  sw.js                  service worker (network first, saved copy offline)
+  manifest.webmanifest   app name, colours and icons; icons/ holds them and the link-preview image
+
+Shared helpers
+  js/stage.js            renderer, cameras, orbit controls, labels, frame-rate guard
+  js/sky.js              3D skies: aurora + planet horizon, clickable constellations
+  js/interact.js         drag / click helper for 3D scenes
+  js/ui.js               DOM helpers (matrix inputs and display)
+  js/motion.js           reduced-motion preference
+  js/format.js           number formatting for students (6.4 × 10⁻²³, real minus signs)
+  js/linalg.js           3×3 determinant, cubic solver, eigenvalues / eigenspaces
+  js/optim.js            loss surfaces (analytic gradients) + GD / Momentum / Adam
+
+Progress and sharing
+  js/progress.js         explored / mastered progress (localStorage)
+  js/courses.js          concept → course mapping
+  js/share.js            shareable links (settings + practice seed), report-a-mistake links
+
+Content
+  js/catalog.js          every concept: subject, blurb, "Start here" steps (drives home, search, navigation)
+  js/quiz.js             "Check yourself" questions for every concept
+  js/practice.js         practice tab: answer checking, worked steps, load into model
+  js/practice/problems.js, more.js   problem generators; paths.js lists which concepts have one
+
+Views
+  js/views/*.js          one view per concept (54 files); each exports a mount function
+  js/views/ds/*.js       one file per Data Structures tab; js/ds/renderer.js animates their frames
+
+Solvers (pure logic, no DOM, unit-tested)
+  js/algo/               Tower of Hanoi, binary / linear search, sorting steps
+  js/bio/                DNA and translation, heart, cell cycle, replication, neuron, photosynthesis / breathing / enzymes
+  js/chem/               orbitals, VSEPR, crystals, periodic data, bonding, gas laws, cells, kinetics, acids and bases
+  js/civil/              truss (method of joints), Venturi flow
+  js/digital/            logic gates and circuits, flip-flops / registers / counters
+  js/ds/                 AVL, heap, B+ tree, memory layout, graphs, hashing, brackets
+  js/ece/                aliasing, diode, depletion width
+  js/elec/               resistor networks, induction / transformer / three-phase, PID
+  js/maths/              Fourier series
+  js/mech/               beams, gears, slider-crank, stress–strain
+  js/ml/                 perceptron
+  js/net/                packet encapsulation
+  js/os/                 CPU scheduling, page replacement
+  js/phys/               electric field, projectile (RK2 drag), SHM
+
+Tooling
+  tests/*.test.mjs       Node unit tests (npm test runs them all)
+  serve.py               dev server with no-cache headers
+  promo/                 trailer tooling: record-trailer.mjs, make-trailer.py, add-voice.py (the video is not committed)
 ```
 
 ## Design decisions
@@ -189,3 +200,7 @@ tests/*.test.mjs
 - [ ] B+ tree deletion (borrow/merge)
 - [ ] Guided "challenge" mode (e.g. "find a matrix with det = 0 that isn't the zero matrix")
 - [ ] Evaluate with real students: a short concept quiz before and after use
+
+## License
+
+The code is released under the [MIT License](LICENSE). Three.js is also MIT-licensed; it is loaded from the jsDelivr CDN and is not part of this repository.

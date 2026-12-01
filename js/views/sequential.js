@@ -17,7 +17,7 @@ const MODES = {
   SR: { name: 'SR flip-flop', tab: 'SR FF', inputs: ['S', 'R'], idea: 'S sets Q to 1, R resets it to 0. S = R = 1 is <b>not allowed</b>: the output would be undefined.' },
   register: { name: '4-bit register (parallel load)', tab: 'Register', inputs: ['D3', 'D2', 'D1', 'D0', 'LOAD'], idea: 'Four D flip-flops share one clock. When LOAD = 1, a clock edge stores all four data bits at once. CPU registers work like this.' },
   shift: { name: '4-bit shift register', tab: 'Shift reg', inputs: ['IN'], idea: 'Each clock edge moves every bit one place to the right, and the serial input enters on the left. Used to turn serial data into parallel (and back).' },
-  counter: { name: '4-bit up counter', tab: 'Counter', inputs: ['EN', 'DOWN'], idea: 'Each clock edge adds 1 (or subtracts 1 with DOWN). Four bits count 0 to 15, then wrap to 0. Q0 toggles every edge, Q1 every 2, Q2 every 4…' },
+  counter: { name: '4-bit up/down counter', tab: 'Counter', inputs: ['EN', 'DOWN'], idea: 'Each clock edge adds 1 (or subtracts 1 with DOWN). Four bits count 0 to 15: counting up wraps 15 → 0, counting down wraps 0 → 15. Q0 toggles every edge, Q1 every 2, Q2 every 4…' },
 };
 
 export function mountSequential(root) {
@@ -160,14 +160,23 @@ export function mountSequential(root) {
       const isQ = qNames.includes(name);
       out += `<text x="4" y="${r * rh + 17}" class="tlabel ${isQ ? 'q' : ''}">${name}</text>`;
       let d = '';
+      let restart = true; // start a new sub-path after the first sample or after an undefined ('X') stretch
       h.forEach((e, k) => {
         const x = left + k * cw;
         if (name === 'CLK') {
           d += k === 0 ? `M${x},${y(r, 0)}` : `L${x},${y(r, 0)} L${x},${y(r, 1)} L${x + cw / 2},${y(r, 1)} L${x + cw / 2},${y(r, 0)}`;
           return;
         }
-        const v = isQ ? e.q[qNames.indexOf(name)] ?? 0 : e.ins[name];
-        d += `${k === 0 ? 'M' : 'L'}${x},${y(r, v)} L${x + cw},${y(r, v)}`;
+        const v = isQ ? e.q[qNames.indexOf(name)] : e.ins[name];
+        if (v == null) {
+          // SR with S = R = 1: Q is undefined, so draw the timing-diagram 'X' band (could be 0 or 1), not a 0.
+          const x2 = x + cw;
+          out += `<path d="M${x},${y(r, 1)} L${x2},${y(r, 1)} M${x},${y(r, 0)} L${x2},${y(r, 0)} M${x},${y(r, 1)} L${x2},${y(r, 0)} M${x},${y(r, 0)} L${x2},${y(r, 1)}" style="stroke:#ff6b8b"/>`;
+          restart = true;
+          return;
+        }
+        d += `${restart ? 'M' : 'L'}${x},${y(r, v)} L${x + cw},${y(r, v)}`;
+        restart = false;
       });
       if (name === 'CLK' && h.length) d += ` L${left + h.length * cw},${y(r, 0)}`;
       out += `<path d="${d}" class="${name === 'CLK' ? 'clk' : isQ ? 'q' : 'in'}"/>`;
@@ -184,7 +193,7 @@ export function mountSequential(root) {
     else if (m === 'shift') state.q = shiftNext(state.q, state.ins.IN);
     else if (m === 'counter') state.q = counterNext(state.q, { enable: state.ins.EN, down: state.ins.DOWN });
     else state.q = [NEXT[m](before[0] ?? 0, state.ins)];
-    state.history.push({ ins: { ...state.ins }, q: state.q.map((v) => v ?? 0), edge: true });
+    state.history.push({ ins: { ...state.ins }, q: [...state.q], edge: true }); // keep null: 'not allowed' is drawn as X
     state.clockPulse = 1;
     if (m === 'shift') launchTokens(before);
     setMsg(describe(m, before, state.q));

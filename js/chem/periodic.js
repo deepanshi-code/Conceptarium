@@ -47,7 +47,7 @@ export const ELEMENTS = DATA.map(([symbol, name, group, period, category, en, ie
 export const bySymbol = (s) => ELEMENTS.find((e) => e.symbol === s);
 
 export const PROPERTIES = {
-  radius: { name: 'Atomic radius', unit: 'pm', key: 'radius', trend: 'Gets <b>smaller across</b> a period (more protons pull the same shell in) and <b>bigger down</b> a group (more shells).' },
+  radius: { name: 'Covalent radius', unit: 'pm', key: 'radius', trend: 'Gets <b>smaller across</b> a period (more protons pull the same shell in) and <b>bigger down</b> a group (more shells). Noble gases (He, Ne, Ar, Kr) rarely form bonds, so their covalent radii are not comparable; ignore them for this trend.' },
   en: { name: 'Electronegativity', unit: '(Pauling)', key: 'en', trend: 'Rises <b>across</b> a period and falls <b>down</b> a group. Fluorine pulls shared electrons hardest of all.' },
   ie: { name: 'Ionisation energy', unit: 'kJ/mol', key: 'ie', trend: 'Energy to pull off the outermost electron. Rises <b>across</b> a period, falls <b>down</b> a group. Noble gases are highest.' },
 };

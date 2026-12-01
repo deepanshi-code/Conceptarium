@@ -59,7 +59,7 @@ export function mountBonding(root) {
     clearGroup(group);
     const info = analyzeBond(state.key);
     state.info = info;
-    const ionic = info.type === 'ionic';
+    const ionic = info.type === 'ionic' && Boolean(info.transfer);
     const gap = ionic ? 3.2 : 1.9;
     const A = atom(info.a, -gap / 2);
     const B = atom(info.b, gap / 2);
@@ -110,7 +110,10 @@ export function mountBonding(root) {
       info.shared ? row('Shared pairs', `${info.shared} (${['', 'single', 'double', 'triple'][info.shared]} bond)`) : row('Electrons moved', info.transfer),
     ].join('');
     const pct = Math.min(100, (info.delta / 3.3) * 100);
-    $('[data-scale]').innerHTML = `<div class="en-bar"><span class="zone np">non-polar</span><span class="zone pol">polar</span><span class="zone ion">ionic</span><i style="left:${pct}%"></i></div><small>ΔEN: 0 ── 0.4 ── 1.7 ── 3.3 (rule of thumb)</small>`;
+    const note = info.ruleNote
+      ? `<p class="dim">ΔEN ${formatNumber(info.delta, 2)} is ${info.delta >= 1.7 ? 'above' : 'below'} the 1.7 rule of thumb, yet ${info.a}–${info.b} is ${info.type === 'ionic' ? 'an ionic' : 'a (highly polar) covalent'} bond: the cut-off is only a guide.</p>`
+      : '';
+    $('[data-scale]').innerHTML = `<div class="en-bar"><span class="zone np">non-polar</span><span class="zone pol">polar</span><span class="zone ion">ionic</span><i style="left:${pct}%"></i></div><small>ΔEN: 0 ── 0.4 ── 1.7 ── 3.3 (rule of thumb)</small>${note}`;
   }
 
   // t: 0 = separate atoms, 1 = bond formed.
@@ -119,7 +122,7 @@ export function mountBonding(root) {
     const e = t * t * (3 - 2 * t);
     for (const el of state.electrons) el.position.lerpVectors(el.userData.from, el.userData.to, e);
     const [A, B] = state.atoms;
-    if (info.type === 'ionic') {
+    if (info.type === 'ionic' && info.transfer) {
       const q = info.transfer;
       A.charge.element.textContent = t > 0.95 ? `${q > 1 ? q : ''}+` : '';
       B.charge.element.textContent = t > 0.95 ? `${q > 1 ? q : ''}−` : '';
@@ -134,7 +137,7 @@ export function mountBonding(root) {
       B.charge.element.textContent = '';
     }
     if (t >= 1) {
-      $('[data-msg]').innerHTML = info.type === 'ionic'
+      $('[data-msg]').innerHTML = info.type === 'ionic' && info.transfer
         ? `${info.a} gives ${info.transfer} electron${info.transfer > 1 ? 's' : ''} to ${info.b}. Now both have full shells, and the opposite charges hold them together: an <b>ionic bond</b>.`
         : info.type === 'polar covalent'
           ? `They share, but ${info.richer} pulls harder, so the shared electrons sit closer to it: ${info.richer} is slightly negative (δ−). A <b>polar covalent</b> bond.`

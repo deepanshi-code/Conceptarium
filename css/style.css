@@ -24,6 +24,10 @@
   --accent-2: #5eead4;
   --accent-ink: #ffffff;
   --aurora: linear-gradient(120deg, #7c3aed 0%, #8b5cf6 40%, #22d3ee 100%);
+  /* The same purple-to-cyan sweep, deepened so white text on it stays readable (every stop is at least 4.5:1
+     against #fff; the bright --aurora falls to about 2:1 at its cyan end). Use this behind white text and keep
+     --aurora for decoration: gradient text, progress bars, dots, the logo. */
+  --aurora-ink: linear-gradient(120deg, #6d28d9 0%, #7c3aed 50%, #0e7490 100%);
   --glow: 0 0 24px rgba(139, 92, 246, 0.45);
   --blue: #6ea8ff;
   --danger: #ff6b8b;
@@ -91,10 +95,12 @@ a { color: inherit; }
 .brand-name em { font-style: normal; background: var(--aurora); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .logo { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--aurora); color: #fff; font-size: 13px; box-shadow: var(--glow); }
 .crumbs { flex: 1; display: flex; align-items: center; gap: 10px; font: 500 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; }
-.crumbs span:last-child { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
-.crumb-subject { display: inline-flex; align-items: center; gap: 8px; }
-.crumb-subject::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
-.crumb-sep { opacity: 0.4; }
+.crumbs span:last-child { color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 8ch; flex: 0 1 auto; }
+/* When space runs short the subject truncates first (it shrinks far faster), so the current concept stays readable.
+   A block, not inline-flex, so its text can end in an ellipsis. */
+.crumb-subject { display: block; min-width: 0; flex: 0 1000 auto; overflow: hidden; text-overflow: ellipsis; }
+.crumb-subject::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 1px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.crumb-sep { opacity: 0.4; flex: none; }
 .top-actions { display: flex; gap: 8px; margin-left: auto; }
 .nav-btn {
   text-decoration: none;
@@ -107,12 +113,18 @@ a { color: inherit; }
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .nav-btn:hover { border-color: var(--accent); box-shadow: var(--glow); }
-.nav-btn.next { background: var(--aurora); color: #fff; border-color: transparent; }
-.nav-btn.ghost { border-color: var(--border); }
+/* Capped, so a long "Next: ..." title cannot squeeze the breadcrumb. */
+.nav-btn.next { background: var(--aurora-ink); color: #fff; border-color: transparent; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+/* Secondary buttons are pills on every page, so the home and concept top bars match. */
+.nav-btn.ghost { border-color: var(--border); border-radius: 999px; }
 body:not(.in-concept) .concept-only { display: none; }
 
 #app { flex: 1; min-height: 0; }
-#app.home-view { overflow-y: auto; }
+/* Section jumps stop below the floating top bar (home.js keeps --home-bar-h at its real height). */
+#app.home-view { overflow-y: auto; scroll-padding-top: calc(var(--home-bar-h, 68px) + 24px); }
+
+/* Visible only to screen readers. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* --- Buttons & inputs --------------------------------------------------- */
 .btn {
@@ -125,7 +137,7 @@ body:not(.in-concept) .concept-only { display: none; }
   padding: 9px 13px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--aurora);
+  background: var(--aurora-ink);
   color: #fff;
   cursor: pointer;
   text-decoration: none;
@@ -153,6 +165,9 @@ select, input[type="number"], input[type="search"], input[type="text"] {
 select:focus, input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(177, 151, 252, 0.15); }
 input[type="range"] { width: 100%; accent-color: #8b5cf6; }
 input[type="checkbox"], input[type="radio"] { accent-color: #8b5cf6; width: 18px; height: 18px; margin: 0; flex: none; cursor: pointer; }
+/* Sliders and ticks have no border to light up, so the faint glow above was their only focus cue (about 1.3:1).
+   Keyboard focus gets a real ring (about 6.6:1); this selector outranks input:focus. */
+input[type="range"]:focus-visible, input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 input.invalid { border-color: var(--danger); }
 
 /* --- Home --------------------------------------------------------------- */
@@ -168,8 +183,12 @@ body:not(.in-concept) .topbar {
   border-radius: 999px;
   background: rgba(10, 12, 32, 0.55);
   box-shadow: 0 10px 40px -20px rgba(124, 58, 237, 0.6);
+  transition: background 0.25s, border-radius 0.25s;
 }
-body:not(.in-concept) .nav-btn.ghost { border-radius: 999px; background: var(--aurora); border-color: transparent; color: #fff; box-shadow: var(--glow); }
+/* Once the hero has scrolled away (home.js sets body.scrolled), the pill docks to the top as a solid strip,
+   so cards no longer show through or above it. */
+body.scrolled:not(.in-concept) .topbar { top: 0; width: 100%; border-radius: 0; border-width: 0 0 1px; background: rgba(8, 10, 28, 0.92); }
+body:not(.in-concept) .nav-btn.ghost { border-radius: 999px; background: rgba(255, 255, 255, 0.04); }
 
 .hero { position: relative; height: min(94vh, 880px); min-height: 640px; overflow: hidden; }
 .hero-sky { position: absolute; inset: 0; }
@@ -294,7 +313,9 @@ body:not(.in-concept) .nav-btn.ghost { border-radius: 999px; background: var(--a
 .pill-tag { display: inline-flex; align-items: center; gap: 8px; font: 600 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(124, 58, 237, 0.1); }
 .section-head h2 em { font-style: normal; background: linear-gradient(100deg, #c4b5fd, #8b5cf6 50%, #5eead4); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
-.sky-section { max-width: 1240px; margin: 0 auto; padding: 60px 20px 20px; }
+/* position: relative keeps its screen-reader-only note (absolutely placed) inside the scrolling #app; otherwise
+   that note would make the whole document scrollable and section jumps would shift the page under the top bar. */
+.sky-section { position: relative; max-width: 1240px; margin: 0 auto; padding: 60px 20px 20px; }
 .sky-frame { position: relative; height: min(70vh, 600px); min-height: 420px; border-radius: 26px; overflow: hidden; border: 1px solid var(--border-strong); box-shadow: 0 40px 90px -40px rgba(124, 58, 237, 0.7); }
 .sky-frame canvas { display: block; cursor: grab; }
 .star-label {
@@ -333,7 +354,7 @@ body:not(.in-concept) .nav-btn.ghost { border-radius: 999px; background: var(--a
 }
 .chip[style]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 .chip:hover { color: var(--text); }
-.chip.active { color: #fff; border-color: transparent; background: var(--aurora); }
+.chip.active { color: #fff; border-color: transparent; background: var(--aurora-ink); }
 .chip.active::before { background: #fff; }
 
 /* Cards: flat, aligned content; the whole card tilts gently towards the pointer (see home.js). */
@@ -384,7 +405,7 @@ body:not(.in-concept) .nav-btn.ghost { border-radius: 999px; background: var(--a
   line-height: 1;
 }
 .card small { display: inline-flex; align-items: center; gap: 6px; color: var(--c); font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card h2 { margin: 4px 0 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+.card .card-title { margin: 4px 0 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
 .card p { flex: 1; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card .go { margin-top: 4px; font: 600 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
 .card:hover .go { color: var(--c); }
@@ -406,15 +427,15 @@ body:not(.in-concept) .nav-btn.ghost { border-radius: 999px; background: var(--a
   backdrop-filter: blur(14px);
   font-size: 14px;
 }
-.panel h2 { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.panel h2, .panel .panel-title { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
 .panel h3 { margin: 26px 0 10px; font-size: 11px; font-weight: 600; color: var(--accent); }
 .panel h3::before { content: "// "; opacity: 0.6; }
 .panel h4 { margin: 0 0 4px; font: 600 11px/1 var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .lede { color: var(--muted); line-height: 1.6; margin: 0 0 16px; }
 .lede strong, .lede b { color: var(--text); font-weight: 600; }
+/* Hints show in full: they carry real teaching content and the panel scrolls anyway. (A 2-line clamp that only
+   a mouse click could open left keyboard users unable to read the rest.) */
 .hint { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 8px 0 0; }
-.panel .hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-.panel .hint.open { display: block; }
 
 /* The one-line idea at the top of every panel, with the long explanation folded below it. */
 .big-idea {
@@ -487,6 +508,7 @@ legend { color: var(--muted); padding: 0 6px; font: 600 10px/1 var(--font-mono);
 .slider-row > span { font: 500 11px/1 var(--font-mono); color: var(--muted); }
 .slider-row output { text-align: right; }
 .slider-row.wide { grid-template-columns: 100px 1fr 60px; }
+.slider-row output { white-space: nowrap; }
 
 .segmented { display: flex; gap: 4px; padding: 4px; margin-bottom: 8px; border: 1px solid var(--border-strong); border-radius: 12px; }
 .segmented label {
@@ -498,12 +520,15 @@ legend { color: var(--muted); padding: 0 6px; font: 600 10px/1 var(--font-mono);
   padding: 8px 6px;
   border-radius: 8px;
   cursor: pointer;
-  font: 600 11px/1 var(--font-mono);
+  /* Long choices wrap onto two lines: keep them centred, with room between the lines. */
+  text-align: center;
+  min-width: 0;
+  font: 600 11px/1.25 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
 }
-.segmented label:has(input:checked) { background: var(--aurora); color: #fff; }
+.segmented label:has(input:checked) { background: var(--aurora-ink); color: #fff; }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
 
 .btn-row { display: flex; gap: 8px; margin-top: 14px; }
@@ -559,7 +584,7 @@ legend { color: var(--muted); padding: 0 6px; font: 600 10px/1 var(--font-mono);
   cursor: pointer;
 }
 .tabs button:hover { color: var(--text); }
-.tabs button[aria-selected="true"] { background: var(--aurora); color: #fff; }
+.tabs button[aria-selected="true"] { background: var(--aurora-ink); color: #fff; }
 .op-inputs { display: flex; gap: 8px; margin: 10px 0; }
 .op-inputs label { flex: 1; display: flex; flex-direction: column; gap: 5px; color: var(--muted); font: 500 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; min-width: 0; }
 .op-inputs input, .op-inputs select { width: 100%; text-transform: none; letter-spacing: 0; font-family: Inter, sans-serif; }
@@ -595,10 +620,15 @@ legend { color: var(--muted); padding: 0 6px; font: 600 10px/1 var(--font-mono);
   .panel { border-left: 0; border-top: 1px solid var(--border); overflow: visible; }
   .topbar { height: auto; padding: 10px 16px; flex-wrap: wrap; gap: 8px; }
   .crumbs { order: 3; flex-basis: 100%; }
-  .nav-btn.next { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+  .nav-btn.next { max-width: 46vw; }
   .hero-copy { top: 50%; }
   .search-bar .btn { padding: 10px 12px; }
-  body:not(.in-concept) .topbar { border-radius: 20px; height: auto; }
+  /* The home bar stays one row on phones: its buttons go icon-only (their aria-labels keep the names). */
+  body:not(.in-concept) .topbar { border-radius: 20px; height: auto; flex-wrap: nowrap; }
+  body:not(.in-concept) .ask-btn span { display: none; }
+  /* The home page has no breadcrumb; hidden, its empty (order: 3) box no longer pushes the buttons off the right edge. */
+  body:not(.in-concept) .crumbs { display: none; }
+  .catalog-tools input[type="search"], .catalog-tools select { flex: 1 1 100%; min-width: 0; }
   .hero-sub { font-size: 15px; }
 }
 
@@ -846,7 +876,7 @@ kbd { font: 600 10px/1 var(--font-mono); padding: 3px 5px; border-radius: 5px; b
 .panel-tabs button:hover { color: var(--text); }
 /* Section tabs are underlined, so they never look like the model's own option buttons (which are filled). */
 .panel-tabs button[aria-selected="true"] { color: var(--text); border-image: var(--aurora) 1; }
-.panel-tabs button[aria-selected="true"] b { background: var(--aurora); border-color: transparent; color: #fff; }
+.panel-tabs button[aria-selected="true"] b { background: var(--aurora-ink); border-color: transparent; color: #fff; }
 .pane[data-pane="practice"] .practice, .pane[data-pane="quiz"] .quiz { margin-top: 0; }
 .pane[data-pane="quiz"] .quiz { border-top: 0; padding-top: 0; }
 .howto { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: rgba(var(--ink-rgb), 0.02); }
@@ -863,7 +893,7 @@ kbd { font: 600 10px/1 var(--font-mono); padding: 3px 5px; border-radius: 5px; b
 /* Home: one row of filters and the 3 steps. */
 .catalog-tools select { min-width: 170px; }
 .how-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; list-style: none; margin: 16px 0 0; padding: 0; color: var(--muted); font-size: 14px; }
-.how-steps li b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--aurora); color: #fff; font: 700 12px/1 var(--font-mono); }
+.how-steps li b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--aurora-ink); color: #fff; font: 700 12px/1 var(--font-mono); }
 .how-steps span { color: var(--text); font-weight: 600; }
 
 @media (max-width: 820px) {
@@ -907,7 +937,7 @@ kbd { font: 600 10px/1 var(--font-mono); padding: 3px 5px; border-radius: 5px; b
 }
 
 /* --- Accessibility ------------------------------------------------------- */
-.skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 10px 14px; border: 0; border-radius: 10px; background: var(--aurora); color: #fff; font: 600 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; transform: translateY(-200%); }
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 10px 14px; border: 0; border-radius: 10px; background: var(--aurora-ink); color: #fff; font: 600 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; transform: translateY(-200%); }
 .skip-link:focus-visible { transform: none; }
 #app:focus { outline: none; }
 /* Segmented choices hide the radio itself, so show keyboard focus on the visible pill. */
@@ -916,6 +946,8 @@ kbd { font: 600 10px/1 var(--font-mono); padding: 3px 5px; border-radius: 5px; b
 @media (pointer: coarse) {
   .nav-btn, .btn, .chip, .view-tools button, .panel-tabs button { min-height: 40px; }
   .segmented label { min-height: 40px; }
+  details.more summary, .legend summary, .howto summary { display: flex; align-items: center; min-height: 40px; }
+  .report a { display: inline-block; padding: 12px 0; }
 }
 
 /* --- Welcome intro (first visit, or #/hello) -------------------------------- */
@@ -969,7 +1001,7 @@ body.welcome-open { overflow: hidden; }
 .welcome-points { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 6px 0 4px; padding: 0; list-style: none; }
 .welcome-points li { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(var(--ink-rgb), 0.04); font: 500 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .welcome-points b { color: var(--text); margin-right: 4px; }
-.welcome-start { min-height: 50px; padding: 0 28px; font-size: 14px; border-radius: 999px; background: var(--aurora); color: #fff; box-shadow: var(--glow); }
+.welcome-start { min-height: 50px; padding: 0 28px; font-size: 14px; border-radius: 999px; background: var(--aurora-ink); color: #fff; box-shadow: var(--glow); }
 .welcome-foot { margin: 0; color: var(--muted); font-size: 13px; opacity: 0.8; }
 .welcome-skip {
   position: absolute; right: 20px; bottom: 20px; padding: 10px 16px; border-radius: 999px; cursor: pointer;
@@ -1074,7 +1106,7 @@ body:not(.in-concept) {
 .gt-dots i.on { width: 20px; background: var(--aurora); }
 .gt-btns { display: flex; gap: 8px; flex: none; }
 .gt-back { padding: 10px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: 600 14px/1 Inter, sans-serif; cursor: pointer; }
-.gt-next { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: 0; border-radius: 999px; background: var(--aurora); color: #fff; font: 700 14px/1 Inter, sans-serif; box-shadow: var(--glow); cursor: pointer; }
+.gt-next { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: 0; border-radius: 999px; background: var(--aurora-ink); color: #fff; font: 700 14px/1 Inter, sans-serif; box-shadow: var(--glow); cursor: pointer; }
 .gt-next span { font-size: 18px; line-height: 0.6; }
 .gt-back:hover { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
@@ -1098,3 +1130,8 @@ html.intro .topbar, html.intro #app, html.intro body::before { visibility: hidde
 @media (max-width: 820px) {
   .install-btn span { display: none; }
 }
+
+/* Toolbar icons keep their size beside labels; quiz answer marks read as labels. */
+.view-tools button svg { flex: none; }
+.quiz-mark { font-weight: 600; }
+

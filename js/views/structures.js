@@ -5,6 +5,7 @@ import { createStage } from '../stage.js';
 import { createGraphRenderer, STATE_COLORS } from '../ds/renderer.js';
 import { interact } from '../interact.js';
 import { html } from '../ui.js';
+import { findByPath } from '../catalog.js';
 import { listTab } from './ds/list.js';
 import { treeTab } from './ds/tree.js';
 import { heapTab } from './ds/heap.js';
@@ -21,7 +22,7 @@ export function mountStructures(root, initialTab) {
   root.innerHTML = html`
     <div class="viewport" data-viewport></div>
     <aside class="panel">
-      <h2>Data Structures</h2>
+      <h2 data-title>Data Structures</h2>
       <div class="tabs" role="tablist">
         ${TABS.map((t) => `<button role="tab" data-tab="${t.key}">${t.label}</button>`).join('')}
       </div>
@@ -123,6 +124,8 @@ export function mountStructures(root, initialTab) {
     current = TABS.find((t) => t.key === key);
     renderer.setViewDirection(...current.view);
     $('[data-intro]').innerHTML = current.intro;
+    // The heading names this concept (e.g. "Heaps"), not the whole family. textContent: titles contain '&'.
+    $('[data-title]').textContent = findByPath(`structures/${key}`)?.title ?? 'Data Structures';
     root.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === key)));
     cleanup = current.mount(ctx);
     // Keep the URL in sync without triggering a full re-route, then let the shell refresh breadcrumbs and the coach.

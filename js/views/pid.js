@@ -78,12 +78,15 @@ export function mountPid(root) {
     $('[data-out]').innerHTML = [
       row('Overshoot', `${formatNumber(r.overshoot, 1)}%`),
       row('Settles (within 2%) after', r.settle >= 19.9 ? 'never (in 20 s)' : `${formatNumber(r.settle, 1)} s`),
-      row('Steady-state error', `${formatNumber(Math.abs(r.steadyError), 2)} m`),
+      // An undamped drone never settles, so there is no steady state to measure an error from: say what it does instead.
+      r.settled
+        ? row('Steady-state error', `${formatNumber(Math.abs(r.steadyError), 2)} m`)
+        : row('Steady-state error', `none (still oscillating ±${formatNumber((r.hi - r.lo) / 2, 2)} m about ${formatNumber((r.lo + r.hi) / 2, 2)} m)`),
     ].join('');
     const { Kp, Ki, Kd } = state.gains;
     $('[data-msg]').innerHTML = Kp === 0 ? 'With Kp = 0 the controller barely reacts to the error. Turn P up first.'
-      : Kd < 1 ? `<b>Little or no D:</b> nothing brakes the drone as it nears the target, so it overshoots and keeps bouncing like a spring.${Kp > 10 ? ' Big P makes it worse.' : ''} Increase Kd to add damping.`
-        : Ki === 0 ? `<b>No I term:</b> to hover, the motors need thrust = g, and P only gives thrust when there's an error. So it settles <b>${formatNumber(GRAVITY / Kp, 2)} m too low</b> (g / Kp). Add some Ki to remove it.`
+      : Kd < 1 ? `<b>Little or no D:</b> nothing brakes the drone as it nears the target, so it overshoots and keeps bouncing like a spring.${Kp > 10 ? ' Big P makes it worse.' : ''}${Ki === 0 ? ` The bounce is centred g / Kp = ${formatNumber(GRAVITY / Kp, 2)} m below the target.` : ''} Increase Kd to add damping.`
+        : Ki === 0 ? `<b>No I term:</b> to hover, the motors need thrust = g, and P only gives thrust when there’s an error. So it settles <b>${formatNumber(GRAVITY / Kp, 2)} m too low</b> (g / Kp). Add some Ki to remove it.`
           : r.overshoot > 20 ? 'It reaches the target but overshoots a lot. More Kd (damping) or less Ki will calm it.'
           : 'Nicely tuned: reaches the target with little overshoot and no lasting error. Try a gust of wind!';
   }
@@ -95,7 +98,8 @@ export function mountPid(root) {
     const t0 = Math.max(0, state.t - HISTORY);
     const x = (t) => ((t - t0) / HISTORY) * w;
     const y = (v) => h - 8 - (v / 10) * (h - 16);
-    const d = tr.filter(([t]) => t >= t0).map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    // Skip any non-finite point so one bad sample can't break the whole SVG path.
+    const d = tr.filter(([t, v]) => t >= t0 && Number.isFinite(v)).map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(v).toFixed(1)}`).join('');
     $('[data-graph]').innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Height against time"><line x1="0" x2="${w}" y1="${y(state.target)}" y2="${y(state.target)}" class="thresh"/><path d="${d}" class="q"/><text x="4" y="12" class="tlabel">height (m)</text><text x="${w - 4}" y="${y(state.target) - 4}" text-anchor="end" class="tlabel">target</text></svg>`;
   }
 

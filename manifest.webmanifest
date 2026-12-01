@@ -7,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#06071a",
-  "theme_color": "#06071a",
+  "theme_color": "#12173c",
   "categories": [
     "education"
   ],
@@ -23,7 +23,7 @@
       "type": "image/png"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

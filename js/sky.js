@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createStage, makeLabel } from './stage.js';
 import { CATALOG, SUBJECTS } from './catalog.js';
+import { reduceMotion } from './motion.js';
 
 const CAMERA_DIST = 18;
 
@@ -35,6 +36,11 @@ export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
     shaders.push(...planet.shaders);
     let rise = 0;
     stage.onFrame((dt) => {
+      // With "reduce motion" on, the planet stays put at its horizon and the aurora holds still.
+      if (reduceMotion.matches) {
+        planet.group.position.y = planet.baseY;
+        return;
+      }
       // Scrolling down lifts the planet towards the centre, like rising over a horizon.
       const scrolled = scrollEl ? Math.min(1, scrollEl.scrollTop / Math.max(1, container.clientHeight)) : 0;
       rise += (scrolled - rise) * Math.min(1, dt * 6);
@@ -131,12 +137,14 @@ export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
 
   let time = 0;
   stage.onFrame((dt) => {
-    time += dt;
+    // With "reduce motion" on, the stars stop twinkling and the aurora holds still; hover still enlarges a star.
+    const still = reduceMotion.matches;
+    if (!still) time += dt;
     // Stars twinkle through their glow (a sprite), not their own size: each star's name label hangs off the star,
     // so scaling the star would move all 58 labels every frame and make the browser re-lay them out.
     for (const orb of stars) {
       const { halo, phase } = orb.userData;
-      halo.scale.setScalar(1.2 + 0.18 * Math.sin(time * 2 + phase));
+      if (!still) halo.scale.setScalar(1.2 + 0.18 * Math.sin(time * 2 + phase));
       const target = orb === hovered ? 1.8 : 1;
       if (Math.abs(orb.scale.x - target) > 0.001) orb.scale.setScalar(THREE.MathUtils.lerp(orb.scale.x, target, 0.2));
     }

@@ -36,7 +36,7 @@ export function mountTransforms(root) {
 
       <div class="field">
         <div class="row-between"><span>Operations applied</span><output data-steps-out>3 / 3</output></div>
-        <input type="range" min="0" max="3" step="1" value="3" data-steps>
+        <input type="range" min="0" max="3" step="1" value="3" data-steps aria-label="Operations applied" aria-valuetext="3 of 3">
         <button class="btn" data-play>▶ Animate step by step</button>
       </div>
 
@@ -149,6 +149,7 @@ export function mountTransforms(root) {
     state.steps = n;
     $('[data-steps]').value = n;
     $('[data-steps-out]').textContent = `${n} / 3`;
+    $('[data-steps]').setAttribute('aria-valuetext', `${n} of 3`);
     update();
   }
 

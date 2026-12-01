@@ -53,13 +53,45 @@ export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLengt
   if (grid) scene.add(new THREE.GridHelper(10, 20, 0x3e4579, 0x2a305e));
   if (axes) scene.add(createAxes(axisLength));
 
+  // Views pick their camera for a landscape screen. A fixed vertical field of view would crop the sides on a
+  // portrait phone, so when the viewport is narrower than REF_ASPECT the vertical fov widens until the horizontal
+  // view matches what REF_ASPECT shows. Camera position (and so the user's zoom and orbit) is left alone.
+  // REF_ASPECT is just under the narrowest desktop viewport (about 1.37 at 1280x720 beside the panel), so desktop
+  // framing is exactly as the views were designed and only narrower screens are corrected.
+  let baseFov = 50;
+  const REF_ASPECT = 1.35;
+  const MAX_FOV = 80; // beyond this the perspective distorts badly; dolly back instead
+  let dolly = 1; // how far the camera has been pushed back (as a distance factor) to make up for the fov cap
+
+  function applyFov() {
+    const a = perspective.aspect;
+    let fov = baseFov;
+    let needDolly = 1;
+    if (a < REF_ASPECT) {
+      const tanBase = Math.tan(THREE.MathUtils.degToRad(baseFov / 2));
+      const wanted = THREE.MathUtils.radToDeg(2 * Math.atan((tanBase * REF_ASPECT) / a));
+      fov = Math.min(MAX_FOV, wanted);
+      // Past the cap, move the camera back by the rest of the ratio so the scene still fits.
+      if (wanted > MAX_FOV) needDolly = Math.tan(THREE.MathUtils.degToRad(wanted / 2)) / Math.tan(THREE.MathUtils.degToRad(MAX_FOV / 2));
+    }
+    perspective.fov = fov;
+    perspective.updateProjectionMatrix();
+    if (Math.abs(needDolly - dolly) > 1e-3) {
+      // Scale the camera's distance to the target by the change in the needed dolly, so repeated resizes
+      // (rotating the phone back and forth) don't keep pushing it further away.
+      const offset = perspective.position.clone().sub(controls.target).multiplyScalar(needDolly / dolly);
+      perspective.position.copy(controls.target).add(offset);
+      dolly = needDolly;
+    }
+  }
+
   function resize() {
     const { clientWidth: w, clientHeight: h } = container;
     if (!w || !h) return;
     renderer.setSize(w, h);
     labelRenderer.setSize(w, h);
     perspective.aspect = w / h;
-    perspective.updateProjectionMatrix();
+    applyFov();
     updateOrthoFrustum();
   }
 
@@ -106,6 +138,9 @@ export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLengt
 
   const frameCallbacks = [];
   const clock = new THREE.Clock();
+  // Start the clock now: an unstarted Clock's first getDelta() returns 0, and a frame with dt = 0 makes
+  // simulations that divide by dt (the PID drone's derivative term) produce NaN.
+  clock.start();
   let slowFrames = 0;
   let sinceFrame = 0;
   let lastLabelKey = '';
@@ -114,7 +149,7 @@ export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLengt
     // Nothing to draw while scrolled away, in a background tab, or under the full-screen welcome intro.
     if (!onScreen || document.hidden || document.body.classList.contains('welcome-open')) { clock.getDelta(); return; }
     sinceFrame += clock.getDelta();
-    if (sinceFrame < minFrame) return;
+    if (sinceFrame <= 0 || sinceFrame < minFrame) return; // never hand a frame callback dt = 0
     // Clamp dt so a long pause (tab switch, GC hiccup) doesn't make animations jump.
     const dt = Math.min(sinceFrame, 1 / 20);
     sinceFrame = 0;
@@ -151,9 +186,11 @@ export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLengt
     canvas: renderer.domElement,
     get camera() { return camera; },
     setProjection,
+    /** Set the landscape field of view; portrait screens still get the widening from applyFov on top. */
     setFov(fov) {
-      perspective.fov = fov;
-      perspective.updateProjectionMatrix();
+      baseFov = fov;
+      applyFov();
+      if (camera === orthographic) updateOrthoFrustum();
     },
     onFrame(fn) { frameCallbacks.push(fn); },
     saveHome() {
@@ -180,9 +217,18 @@ export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLengt
       scene.traverse((obj) => {
         obj.geometry?.dispose();
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => m?.dispose());
+        mats.forEach((m) => {
+          if (!m) return;
+          // Materials don't dispose their textures (label sprites, canvas textures), so free those too.
+          for (const v of Object.values(m)) if (v && v.isTexture) v.dispose();
+          m.dispose();
+        });
       });
       renderer.dispose();
+      // Release the WebGL context right away: browsers cap live contexts (about 16), and fast navigation
+      // would otherwise hit "Too many active WebGL contexts" before garbage collection frees old ones.
+      renderer.forceContextLoss();
+      registry.delete(container);
       container.replaceChildren();
     },
   };

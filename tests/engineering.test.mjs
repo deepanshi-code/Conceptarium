@@ -80,6 +80,20 @@ test('stress–strain: Hooke’s law slope is E; brittle cast iron has no yield 
   assert.ok(toughness('steel') > 20 * toughness('castiron'));
 });
 
+test('stress–strain: cast iron rises from slope E all the way to its UTS at fracture', () => {
+  const m = MATERIALS.castiron;
+  near(stressAt('castiron', m.ef), m.uts, 1e-9); // breaks at the displayed UTS, not below it
+  const e = m.ef * 1e-4;
+  near(stressAt('castiron', e) / e, m.E * 1000, m.E * 1000 * 1e-3); // initial slope is E
+  let prev = -1;
+  for (let i = 0; i <= 100; i++) {
+    const s = stressAt('castiron', (i / 100) * m.ef);
+    assert.ok(s > prev, `stress should keep rising (step ${i})`); // no softening before a brittle fracture
+    prev = s;
+  }
+  assert.equal(stressAt('castiron', m.ef * 1.01), null);
+});
+
 test('PID: P-only leaves a steady error of g/Kp; adding I removes it', () => {
   const p = stepResponse({ Kp: 4, Ki: 0, Kd: 3 });
   near(p.steadyError, GRAVITY / 4, 0.02);

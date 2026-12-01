@@ -190,11 +190,24 @@ export function createGraphRenderer(stage) {
     fit.lastSize = size.length();
 
     const cam = stage.camera;
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad((cam.fov ?? 50) / 2));
-    const aspect = cam.aspect ?? 1.6;
-    const dist = Math.max(6, Math.max(size.y / (2 * tanHalf), size.x / (2 * tanHalf * aspect)) * 1.05 + size.z / 2);
+    const tanV = Math.tan(THREE.MathUtils.degToRad((cam.fov ?? 50) / 2));
+    const tanH = tanV * (cam.aspect ?? 1.6);
     // After a tab switch use the tab's preferred angle; otherwise keep whatever angle the user orbited to.
     const dir = forced && fit.viewDir ? fit.viewDir.clone() : cam.position.clone().sub(stage.controls.target).normalize();
+    // Fit from any view angle: project the box corners onto the camera's right/up/back axes and find the distance
+    // at which every corner is inside both the vertical and the horizontal field of view. (Fitting the box's
+    // x/y size only works head-on; from an oblique angle the far corners spill off screen.)
+    const right = new THREE.Vector3(0, 1, 0).cross(dir);
+    if (right.lengthSq() < 1e-6) right.set(1, 0, 0); // looking straight down
+    right.normalize();
+    const up = dir.clone().cross(right).normalize();
+    let dist = 6;
+    const c = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      c.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(center);
+      const toward = c.dot(dir); // how far the corner sticks out towards the camera
+      dist = Math.max(dist, toward + (Math.abs(c.dot(right)) * 1.05) / tanH, toward + (Math.abs(c.dot(up)) * 1.05) / tanV);
+    }
     fit.fromTarget.copy(stage.controls.target);
     fit.toTarget.copy(center);
     fit.fromPos.copy(cam.position);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SURFACES, createOptimizer, step } from '../js/optim.js';
+import { SURFACES, DOMAIN, createOptimizer, step } from '../js/optim.js';
 
 const run = (kind, surface, lr, start = surface.start, maxSteps = 2000) => {
   const opt = createOptimizer(kind, start);
@@ -56,8 +56,20 @@ test('a tiny nudge off the ridge escapes to a real minimum', () => {
 });
 
 test('Himmelblau: the starting point decides which of the four minima you reach', () => {
-  const ends = [[2, 2], [-2, 2], [-2, -2], [2, -2]].map((start) => run('gd', SURFACES.himmelblau, 0.3, start).p);
-  for (const p of ends) assert.ok(SURFACES.himmelblau.f(...p) < 1e-6);
+  const ends = [[1.4, 1.4], [-1.4, 1.4], [-1.4, -1.4], [1.4, -1.4]].map((start) => run('gd', SURFACES.himmelblau, 0.3, start).p);
+  for (const p of ends) {
+    assert.ok(SURFACES.himmelblau.f(...p) < 1e-6);
+    // Every minimum must lie on the drawn mesh, or the run would finish off-screen.
+    assert.ok(Math.abs(p[0]) < DOMAIN && Math.abs(p[1]) < DOMAIN, `minimum ${p} is off the [-${DOMAIN}, ${DOMAIN}]² mesh`);
+  }
   const distinct = new Set(ends.map((p) => p.map((v) => v.toFixed(2)).join(',')));
   assert.equal(distinct.size, 4);
+});
+
+test('Himmelblau: the default start converges with lr 0.3 for every optimizer, on the mesh', () => {
+  for (const kind of ['gd', 'momentum', 'adam']) {
+    const opt = run(kind, SURFACES.himmelblau, SURFACES.himmelblau.lr);
+    assert.equal(opt.status, 'converged', kind);
+    assert.ok(Math.abs(opt.p[0]) < DOMAIN && Math.abs(opt.p[1]) < DOMAIN, kind);
+  }
 });

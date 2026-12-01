@@ -32,16 +32,24 @@ export const SURFACES = {
     lr: 0.5,
   },
   himmelblau: {
-    // Himmelblau's function: a standard optimization benchmark with four equal minima. Scaled by 1/60.
+    // Himmelblau's function: a standard optimization benchmark with four equal minima. Its minima reach out to
+    // about (−3.78, −3.28), beyond the drawn [−3, 3]² mesh, so we evaluate it at X = 1.5x, Z = 1.5z: the minima
+    // land at about (2, 1.33), (−1.87, 2.09), (−2.52, −2.19) and (2.39, −1.23), all on screen. Heights scaled by 1/180.
     name: 'Four minima (Himmelblau)',
-    f: (x, z) => ((x * x + z - 11) ** 2 + (x + z * z - 7) ** 2) / 60,
+    f: (x, z) => {
+      const X = 1.5 * x;
+      const Z = 1.5 * z;
+      return ((X * X + Z - 11) ** 2 + (X + Z * Z - 7) ** 2) / 180;
+    },
     grad: (x, z) => {
-      const a = x * x + z - 11;
-      const b = x + z * z - 7;
-      return [(4 * x * a + 2 * b) / 60, (2 * a + 4 * z * b) / 60];
+      const X = 1.5 * x;
+      const Z = 1.5 * z;
+      const a = X * X + Z - 11;
+      const b = X + Z * Z - 7;
+      return [(1.5 * (4 * X * a + 2 * b)) / 180, (1.5 * (2 * a + 4 * Z * b)) / 180]; // chain rule: d/dx = 1.5·d/dX
     },
     yScale: 0.8,
-    start: [-0.3, -0.6],
+    start: [-0.2, -0.4], // near the central hump, so a small change of start or optimizer picks a different minimum
     lr: 0.3,
   },
 };

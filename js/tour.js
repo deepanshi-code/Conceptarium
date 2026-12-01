@@ -1,6 +1,7 @@
 // Guided tour: dims the page, spotlights one real part of the site at a time, and explains it in a small card
 // ("3 of 10", Back / Next, Skip tour). It walks the home page, then opens a concept to show the 3D model, its
 // toolbar and the Explore / Practice / Quiz tabs. Esc skips; ← → move between steps.
+import { scrollBehavior } from './motion.js';
 
 const STEPS = [
   { route: '', sel: '.hero .search-bar', title: 'Search any concept', text: 'Type a topic you are studying, like <b>beams</b>, <b>AVL tree</b> or <b>Fourier</b>, and press Explore.' },
@@ -10,7 +11,7 @@ const STEPS = [
   { route: '', sel: '[data-ask-open]', title: 'Ask a question', text: 'Stuck? Ask in plain words. Answers come from the lessons, quiz explanations and worked examples.' },
   { route: 'beam', sel: '.viewport', title: 'This is the 3D model', text: 'Drag empty space to rotate, scroll to zoom. Here, drag the <b>red load arrow</b> and watch the bending moment follow it.' },
   { route: 'beam', sel: '.view-tools', title: 'Model tools', text: 'Reset the camera, go full screen, save a picture, or copy a link that opens exactly this setup.' },
-  { route: 'beam', sel: '.panel-tabs', title: 'Explore, Practice, Quiz', text: 'Every concept has the same three tabs. Start in <b>Explore</b>: move the controls and read the results.' },
+  { route: 'beam', sel: '.panel-tabs', title: 'Explore, Practice, Quiz', text: 'Every concept has <b>Explore</b> and <b>Quiz</b> tabs, and most also have <b>Practice</b>. Start in Explore: move the controls and read the results.' },
   { route: 'beam', sel: '.panel-tabs [data-show="practice"]', title: 'Practice like the exam', text: 'A fresh numerical problem each time, with a step-by-step solution and a button that loads it into the model.' },
   { route: 'beam', sel: '[data-next]', title: 'Keep going', text: 'Move to the next concept from here, or use the ← → keys. That\'s it: enjoy exploring!' },
 ];
@@ -62,6 +63,10 @@ export function startTour() {
   root.querySelector('[data-back]').addEventListener('click', () => go(state.i - 1));
   root.querySelector('[data-next-step]').addEventListener('click', () => (state.i >= STEPS.length - 1 ? endTour() : go(state.i + 1)));
   document.addEventListener('keydown', onKey, true);
+  // Browser Back/Forward (or a link) left the step's page: the card would describe a page that is gone, so end.
+  // go() sets state.i before it changes the hash, so the tour's own navigation always matches here.
+  state.onHash = () => { if (state && currentRoute() !== STEPS[state.i]?.route) endTour(); };
+  addEventListener('hashchange', state.onHash);
   addEventListener('resize', place);
   addEventListener('scroll', place, true);
   go(0);
@@ -72,8 +77,12 @@ function onKey(e) {
   if (e.key === 'Escape') endTour();
   else if (e.key === 'ArrowRight') state.root.querySelector('[data-next-step]').click();
   else if (e.key === 'ArrowLeft' && state.i > 0) go(state.i - 1);
-  else if (e.key === 'Tab') return; // let Tab move between the card's buttons
-  else return;
+  else if (e.key === 'Tab') { // the card is modal: cycle through its buttons, never into the dimmed page
+    const b = [...state.root.querySelectorAll('.gt-card button')].filter((x) => !x.hidden);
+    const k = b.indexOf(document.activeElement);
+    const step = e.shiftKey ? -1 : 1;
+    b[k < 0 ? (step > 0 ? 0 : b.length - 1) : (k + step + b.length) % b.length]?.focus();
+  } else return;
   e.preventDefault();
   e.stopPropagation();
 }
@@ -95,7 +104,7 @@ async function go(i) {
   state.el = el;
   // Home-page pieces fade in as they scroll into view; show this one now so the spotlight isn't empty.
   for (const r of [el.closest('.reveal'), ...el.querySelectorAll('.reveal')]) r?.classList.add('in');
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   // A long smooth scroll, or a card still sliding in, can move the element after the first placement.
   setTimeout(place, 900);
   setTimeout(place, 1600);
@@ -115,7 +124,8 @@ async function go(i) {
 
 // Spotlight around the element; the card goes below it, or above when there is more room there.
 function place() {
-  if (!state?.el) return;
+  // A detached element (its page was re-rendered) measures as 0×0 at the corner: don't move the spotlight to it.
+  if (!state?.el || !state.el.isConnected) return;
   cancelAnimationFrame(state.raf);
   state.raf = requestAnimationFrame(() => {
     const { root, el } = state;
@@ -158,7 +168,10 @@ export function endTour() {
   document.removeEventListener('keydown', onKey, true);
   removeEventListener('resize', place);
   removeEventListener('scroll', place, true);
+  removeEventListener('hashchange', state.onHash);
   document.body.classList.remove('touring');
+  // The card is about to be removed; move focus out now so it doesn't fall back to <body>.
+  if (root.contains(document.activeElement)) document.getElementById('app')?.focus({ preventScroll: true });
   root.classList.add('leaving');
   setTimeout(() => root.remove(), 250);
   state = null;

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage } from '../stage.js';
 import { R, fractionAbove, mbDensity } from '../chem/kinetics.js';
 import { html, formatNumber } from '../ui.js';
+import { sci } from '../format.js';
 
 const BOX = 3.2;
 const MAX = 120;
@@ -66,7 +67,7 @@ export function mountRates(root) {
     const f300 = fractionAbove(50000, 300);
     const row = (k, v) => `<div class="row-between"><span>${k}</span><strong>${v}</strong></div>`;
     $('[data-out]').innerHTML = [
-      row('Collisions with E ≥ Ea', `${f.toExponential(1)} of all`),
+      row('Collisions with E ≥ Ea', `${sci(f, 2)} of all`),
       row('Rate vs 300 K, no catalyst', `× ${formatNumber(f / f300, 1)}`),
       row('Products formed', `${state.products} of ${Math.floor(state.n / 2)}`),
     ].join('');

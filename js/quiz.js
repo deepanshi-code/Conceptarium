@@ -22,7 +22,7 @@ const Q = {
   ],
   fourier: [
     ['Which harmonics make up a square wave?', ['Only odd ones (1, 3, 5…)', 'Only even ones', 'All of them'], 0, 'The square wave is (4/π)(sin t + sin 3t/3 + sin 5t/5 + …).'],
-    ['The ~9% overshoot next to a jump, which never shrinks with more terms, is called…', ['Aliasing', 'Gibbs phenomenon', 'Resonance'], 1, 'Gibbs: the spike gets narrower with more terms but not lower.'],
+    ['The overshoot next to a jump (about 9% of the jump: the ±1 square wave peaks near 1.18), which never shrinks with more terms, is called…', ['Aliasing', 'Gibbs phenomenon', 'Resonance'], 1, 'Gibbs: the spike gets narrower with more terms but not lower.'],
   ],
   eigen: [
     ['If Av = λv (v ≠ 0), then v is…', ['An eigenvector, with eigenvalue λ', 'Always a unit vector', 'Always the zero vector'], 0, 'A only stretches v by λ; it does not turn it.'],
@@ -33,7 +33,7 @@ const Q = {
     ['Why use 4×4 matrices for 3D?', ['To include time', 'So translation is also a matrix multiplication', 'To store colour'], 1, 'Homogeneous coordinates turn a shift into a matrix product, so everything chains together.'],
   ],
   descent: [
-    ['If the learning rate is too large, gradient descent can…', ['Overshoot and diverge', 'Always converge faster', 'Never move'], 0, 'Past lr = 2/L each step overshoots more than the last.'],
+    ['If the learning rate is too large, gradient descent can…', ['Overshoot and diverge', 'Always converge faster', 'Never move'], 0, 'Past lr = 2/L (L = the steepest curvature of the loss), each step overshoots more than the last.'],
     ['Momentum mainly helps by…', ['Computing exact second derivatives', 'Smoothing zig-zags in narrow valleys', 'Removing the need for gradients'], 1, 'It averages past steps, so side-to-side bounces cancel and the downhill part adds up.'],
   ],
   'structures/list': [
@@ -86,7 +86,7 @@ const Q = {
   ],
   projectile: [
     ['Without air resistance, which angle throws furthest on flat ground?', ['30°', '45°', '60°'], 1, 'R = v² sin 2θ / g is largest when 2θ = 90°.'],
-    ['At the highest point of the flight, the velocity is…', ['Zero', 'Horizontal: v_y = 0, vₓ unchanged', 'Vertical'], 1, 'Only the vertical part reaches zero; vₓ never changes.'],
+    ['At the highest point of the flight, the velocity is…', ['Zero', 'Horizontal: v<sub>y</sub> = 0, vₓ unchanged', 'Vertical'], 1, 'Only the vertical part reaches zero; vₓ never changes.'],
   ],
   logic: [
     ['Which gate outputs 1 only when its inputs are different?', ['AND', 'XOR', 'NOR'], 1, 'XOR = exclusive OR: one or the other, not both.'],
@@ -118,7 +118,7 @@ const Q = {
   ],
   orbitals: [
     ['How many electrons can one orbital hold?', ['1', '2', '8'], 1, 'At most two, with opposite spins (Pauli exclusion principle).'],
-    ['Oxygen (2p⁴) has how many unpaired electrons?', ['0', '2', '4'], 1, "Hund's rule: three boxes get one each, the fourth electron pairs up: ↑↓ ↑ ↑."],
+    ['Oxygen (2p⁴) has how many unpaired electrons?', ['0', '2', '4'], 1, "Hund’s rule: three boxes get one each, the fourth electron pairs up: ↑↓ ↑ ↑."],
   ],
   vsepr: [
     ['Water has 2 bonds and 2 lone pairs. Its shape is…', ['Linear', 'Bent', 'Tetrahedral'], 1, 'The 4 domains are tetrahedral, but we only see the atoms: a bent molecule (104.5°).'],
@@ -134,7 +134,7 @@ const Q = {
   ],
   engine: [
     ['How many crank turns does one four-stroke cycle take?', ['1', '2', '4'], 1, 'Four strokes, each half a turn: two full turns.'],
-    ['The stroke length of a slider-crank with crank radius r is…', ['r', '2r', 'The rod length'], 1, 'The piston moves from top dead centre (l + r) to bottom (l − r).'],
+    ['The stroke length of a slider-crank with crank radius r is…', ['r', '2r', 'The rod length'], 1, 'With rod length l, the piston moves from top dead centre (l + r) to bottom dead centre (l − r), a stroke of 2r.'],
   ],
   dna: [
     ['In DNA, adenine (A) always pairs with…', ['Guanine', 'Thymine', 'Uracil'], 1, 'A–T and G–C. In RNA, uracil (U) replaces thymine.'],
@@ -194,7 +194,7 @@ const Q = {
   ],
   rates: [
     ['A catalyst speeds up a reaction by…', ['Raising the temperature', 'Lowering the activation energy', 'Adding more reactant'], 1, 'It offers an easier route, and is not used up.'],
-    ['Why does heating speed up most reactions?', ['Particles get bigger', 'More collisions have energy ≥ Ea', 'Ea goes up'], 1, 'Faster particles collide more often and much more of them are energetic enough.'],
+    ['Why does heating speed up most reactions?', ['Particles get bigger', 'More collisions have energy ≥ Ea', 'Ea goes up'], 1, 'Faster particles collide more often, and many more of them are energetic enough.'],
   ],
   acidbase: [
     ['A solution has pH 3. Compared with pH 5, its [H⁺] is…', ['2 times higher', '100 times higher', '2 times lower'], 1, 'Each pH step is ×10, so 2 steps = ×100.'],
@@ -213,7 +213,7 @@ const Q = {
     ['Why does an induction motor’s rotor turn a little slower than the field (slip)?', ['Friction only', 'If it matched, no current would be induced in the rotor', 'To save energy'], 1, 'Induction needs relative motion between field and rotor bars.'],
   ],
   pid: [
-    ['A drone with only P control hovers below its target. Which term fixes this?', ['D', 'I', 'Neither'], 1, 'The integral grows while the error lasts, until it supplies the thrust gravity needs.'],
+    ['With P and D control only (no I term), the drone hovers below its target. Which term fixes this?', ['D', 'I', 'Neither'], 1, 'The integral grows while the error lasts, until it supplies the thrust gravity needs.'],
     ['Increasing Kd mainly…', ['Removes steady error', 'Damps overshoot and oscillation', 'Makes it faster to start'], 1, 'D reacts to how fast the error changes, like a brake.'],
   ],
   truss: [
@@ -225,7 +225,7 @@ const Q = {
     ['Where the flow is fastest, the pressure is…', ['Highest', 'Lowest', 'The same'], 1, 'Bernoulli: p + ½ρv² is constant along the flow.'],
   ],
   stressstrain: [
-    ['In the elastic region, stress divided by strain equals…', ["Young's modulus E", 'Yield strength', 'Toughness'], 0, "Hooke's law: σ = E ε."],
+    ['In the elastic region, stress divided by strain equals…', ["Young’s modulus E", 'Yield strength', 'Toughness'], 0, "Hooke’s law: σ = E ε."],
     ['A material that breaks with very little stretching is called…', ['Ductile', 'Brittle', 'Elastic'], 1, 'Like cast iron or glass: no necking, no warning.'],
   ],
   sampling: [
@@ -251,6 +251,9 @@ function shuffle(arr) {
 
 export const hasQuiz = (path) => Boolean(Q[path]);
 
+// Visually hidden but still read by screen readers (inline, so the quiz does not depend on a stylesheet class).
+const SR_ONLY = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0';
+
 /** Adds (or refreshes) the quiz section at the bottom of a concept panel. */
 export function renderQuiz(panel, concept) {
   panel.querySelector('.quiz')?.remove();
@@ -266,9 +269,10 @@ export function renderQuiz(panel, concept) {
       <div class="quiz-q" data-q="${i}">
         <p>${i + 1}. ${q}</p>
         <div class="quiz-options">${shuffle(options.map((o, k) => [o, k])).map(([o, k]) => `<button data-k="${k}">${o}</button>`).join('')}</div>
-        <p class="quiz-why" hidden></p>
+        <p class="quiz-why" tabindex="-1" hidden></p>
       </div>`).join('')}
-    <p class="quiz-score" hidden></p>`;
+    <p class="quiz-score" hidden></p>
+    <p class="quiz-status" role="status" aria-live="polite" style="${SR_ONLY}"></p>`;
   const answers = new Array(questions.length).fill(null);
   section.addEventListener('click', (e) => {
     if (e.target.closest('[data-retry]')) {
@@ -283,21 +287,35 @@ export function renderQuiz(panel, concept) {
     const [, , right, why] = questions[i];
     const k = Number(btn.dataset.k);
     answers[i] = k === right;
+    // Green/red borders alone fail for colour-blind students and screen readers, so each marked option
+    // also says in words which one was right and which one they picked.
     box.querySelectorAll('[data-k]').forEach((b) => {
       b.disabled = true;
-      if (Number(b.dataset.k) === right) b.classList.add('right');
+      if (Number(b.dataset.k) === right) {
+        b.classList.add('right');
+        b.insertAdjacentHTML('beforeend', '<span class="quiz-mark"> ✓ Correct answer</span>');
+      }
     });
-    if (k !== right) btn.classList.add('wrong');
+    if (k !== right) {
+      btn.classList.add('wrong');
+      btn.insertAdjacentHTML('beforeend', '<span class="quiz-mark"> ✗ Your answer</span>');
+    }
     const whyEl = box.querySelector('.quiz-why');
     whyEl.hidden = false;
-    whyEl.innerHTML = `${answers[i] ? '✓ Right.' : '✗ Not quite.'} ${why}`;
+    whyEl.innerHTML = answers[i] ? `✓ Right. ${why}` : `✗ Not quite. The answer is “${questions[i][1][right]}”. ${why}`;
+    // The clicked button is now disabled, so focus would fall back to <body>; move it to the explanation
+    // so keyboard and screen-reader users land on (and hear) the result.
+    whyEl.focus();
     if (answers.every((a) => a !== null)) {
       const score = answers.filter(Boolean).length;
       recordQuiz(concept.path, score, questions.length);
       const out = section.querySelector('.quiz-score');
       out.hidden = false;
-      out.innerHTML = (score === questions.length ? `★ ${score}/${questions.length}: concept mastered!` : `${score}/${questions.length}. Play with the model a bit more, then try again.`)
-        + ' <button class="btn small secondary" data-retry>Try again</button>';
+      const verdict = score === questions.length ? `★ ${score}/${questions.length}: concept mastered!` : `${score}/${questions.length}. Play with the model a bit more, then try again.`;
+      out.innerHTML = `${verdict} <button class="btn small secondary" data-retry>Try again</button>`;
+      // Announced through the live region that has existed since the quiz was drawn (a region added
+      // at the same moment as its text is often not read out).
+      section.querySelector('.quiz-status').textContent = `Quiz finished: ${score} out of ${questions.length}.`;
     }
   });
   panel.append(section);

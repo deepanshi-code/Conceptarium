@@ -2,6 +2,8 @@
 // best matching passages (big idea, how to use the model, quiz explanations, a worked example) with their source,
 // and says plainly when a topic isn't covered. Everything runs in the browser, so it works offline too.
 import { CATALOG, SUBJECTS, findByPath } from './catalog.js';
+// The lightweight list, not the generators: those stay lazy until Ask is opened.
+import { hasPractice } from './practice/paths.js';
 
 const KINDS = {
   idea: ['💡', 'Big idea'],
@@ -24,6 +26,10 @@ function loadIndex() {
   ]).then(([engine, { QUIZ }, { GENERATORS, seeded }]) => {
     const docs = engine.buildDocs({ catalog: CATALOG, subjects: SUBJECTS, quiz: QUIZ, practice: GENERATORS, seeded });
     return { engine, index: engine.buildIndex(docs) };
+  }).catch((e) => {
+    // Forget the failure so the next question tries the download again (flaky Wi-Fi, or offline first use).
+    indexPromise = null;
+    throw e;
   });
   return indexPromise;
 }
@@ -33,7 +39,16 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 function suggestions(concept) {
   if (concept) {
-    return [`What is ${concept.title}?`, 'How do I use this model?', 'Show a worked example', `Where is ${concept.title} used?`];
+    // Titles like "Beams: SFD, BMD & Deflection" don't fit inside a sentence, so the chips use "<title>: …" forms
+    // (an optional concept.askName can give a shorter name). "big idea" and "real life" are idea-kind hints in
+    // ask/engine.js; avoid "uses", which contains "use" and pulls up the how-to steps instead.
+    const t = concept.askName ?? concept.title;
+    return [
+      `${t}: the big idea`,
+      'How do I use this model?',
+      ...(hasPractice(concept.path) ? ['Show a worked example'] : []), // only concepts with practice have examples
+      `${t}: in real life`,
+    ];
   }
   return ['What is bending moment?', 'Round robin scheduling', 'What is pH?', 'Learning rate too high'];
 }
@@ -56,7 +71,7 @@ export function openAsk() {
       </form>
       <div class="ask-chips" data-chips>${suggestions(concept).map((s) => `<button type="button" class="chip" data-suggest>${esc(s)}</button>`).join('')}</div>
       <div class="ask-results" data-results aria-live="polite"></div>
-      <p class="palette-foot">Answers come from Conceptarium's own lessons, quizzes and worked examples · not AI · works offline</p>
+      <p class="palette-foot">Answers come from Conceptarium’s own lessons, quizzes and worked examples · not AI · works offline</p>
     </div>`;
   document.body.append(overlay);
   const input = overlay.querySelector('[data-q]');
@@ -66,13 +81,20 @@ export function openAsk() {
     const q = question.trim();
     if (!q) return;
     results.innerHTML = '<p class="ask-note">Looking…</p>';
-    const { engine, index } = await loadIndex();
+    let loaded;
+    try {
+      loaded = await loadIndex();
+    } catch {
+      if (overlay) results.innerHTML = `<p class="ask-note">Couldn’t load the answers. Check your connection and try again.</p>`;
+      return;
+    }
     if (!overlay) return; // closed while loading
+    const { engine, index } = loaded;
     const hits = engine.search(index, q, { current: concept?.path ?? null, limit: 3 });
     if (!hits.length) {
       const issue = `${REPO_ISSUES}?title=${encodeURIComponent(`[Topic request] ${q.slice(0, 80)}`)}&body=${encodeURIComponent(`I asked: "${q}"\n\nWhat I hoped to learn:\n`)}`;
       results.innerHTML = `<div class="ask-empty">
-        <p><b>That isn't covered in Conceptarium yet.</b> Try other words (for example the topic's name), or browse the concepts.</p>
+        <p><b>That isn’t covered in Conceptarium yet.</b> Try other words (for example the topic’s name), or browse the concepts.</p>
         <p><a href="#/" data-close>Browse all concepts</a> · <a href="${issue}" target="_blank" rel="noopener">Suggest this topic</a></p>
       </div>`;
       return;
@@ -121,14 +143,15 @@ export function openAsk() {
     }
   });
   input.focus();
-  loadIndex(); // start downloading while the student types
+  loadIndex().catch(() => {}); // start downloading while the student types; a failure is reported when they ask
 }
 
-export function closeAsk() {
+/** Closes Ask. On a route change, pass { restore: false } so focus doesn't jump back to the header button. */
+export function closeAsk({ restore = true } = {}) {
   if (!overlay) return;
   overlay.remove();
   overlay = null;
-  opener?.focus?.();
+  if (restore) opener?.focus?.();
 }
 
 export const isAskOpen = () => Boolean(overlay);

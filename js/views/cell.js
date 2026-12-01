@@ -177,7 +177,10 @@ export function mountCell(root) {
 
   root.querySelectorAll('input[name=kind]').forEach((r) => r.addEventListener('change', () => { state.kind = r.value; build(); if (state.game) nextTarget(); }));
   $('[data-cut]').addEventListener('change', (e) => { state.cut = e.target.checked; build(); });
+  // The pending "next question" timer: cleared on restart and on leaving, so it never writes into another page.
+  let gameTimer = 0;
   $('[data-game]').addEventListener('click', () => {
+    clearTimeout(gameTimer);
     state.game = { score: 0, tries: 0, target: null };
     $('[data-msg]').hidden = false;
     $('[data-game]').textContent = '↺ Restart game';
@@ -194,14 +197,17 @@ export function mountCell(root) {
       state.game.tries += 1;
       const right = key === state.game.target;
       if (right) state.game.score += 1;
-      const msg = right ? '✓ Correct!' : `✗ That's the ${INFO[key][0].toLowerCase()}.`;
+      const msg = right ? '✓ Correct!' : `✗ That’s the ${INFO[key][0].toLowerCase()}.`;
       $('[data-msg]').innerHTML = msg;
-      setTimeout(() => { if (state.game) nextTarget(); }, 1100);
+      clearTimeout(gameTimer);
+      gameTimer = setTimeout(() => { if (state.game) nextTarget(); }, 1100);
     },
   });
 
   build();
   return () => {
+    clearTimeout(gameTimer);
+    state.game = null;
     stopInteract();
     stage.dispose();
   };

@@ -15,7 +15,7 @@ export function mountNetwork(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Packet Journey</h2>
-      <p class="lede">Networking is split into <b>layers</b>, each with one job. Sending, every layer adds its own <b>header</b> to the front (encapsulation), like putting a letter in envelope after envelope. A <b>router</b> only opens the envelopes down to the IP address, then sends it on. The receiver opens them all.</p>
+      <p class="lede">Networking is split into <b>layers</b>, each with one job. Sending, most layers add their own <b>header</b> to the front (encapsulation), like putting a letter in envelope after envelope. A <b>router</b> only opens the envelopes down to the IP address, then sends it on. The receiver opens them all.</p>
 
       <div class="segmented" role="radiogroup">
         <label><input type="radio" name="model" value="tcpip" checked> TCP/IP</label>
@@ -79,7 +79,7 @@ export function mountNetwork(root) {
       cable.position.set((STATIONS[a] + STATIONS[b]) / 2, 0.15, 0);
       world.add(cable);
     }
-    $('[data-layers]').innerHTML = L.map((l, i) => `<li data-layer="${i}" style="--c:#${new THREE.Color(LAYER_COLORS[i % LAYER_COLORS.length]).getHexString()}"><b>${l.name}</b> <span class="tag-chip">${l.header}</span></li>`).join('');
+    $('[data-layers]').innerHTML = L.map((l, i) => `<li data-layer="${i}" style="--c:#${new THREE.Color(LAYER_COLORS[i % LAYER_COLORS.length]).getHexString()}"><b>${l.name}</b>${l.header ? ` <span class="tag-chip">${l.header}</span>` : ''}</li>`).join('');
   }
 
   function reset() {
@@ -131,6 +131,13 @@ export function mountNetwork(root) {
     const where = { sender: 'Your laptop', router: 'Router', receiver: 'Web server', wire1: 'Cable', wire2: 'Cable' }[step.node];
     if (step.action === 'wrap') return `<b>${where} · ${l.name}</b>: adds the <b>${l.header}</b> header. ${l.what}`;
     if (step.action === 'unwrap') return `<b>${where} · ${l.name}</b>: reads and removes the <b>${l.header}</b> header.`;
+    // Layers with no header (OSI session, physical) change the form of the data, not its envelopes.
+    if (step.action === 'encode') return l.pdu === 'bits'
+      ? `<b>${where} · ${l.name}</b>: no header here. ${l.what}`
+      : `<b>${where} · ${l.name}</b>: no header of its own. ${l.what}`;
+    if (step.action === 'decode') return l.pdu === 'bits'
+      ? `<b>${where} · ${l.name}</b>: turns the incoming signals back into a frame. No header to remove.`
+      : `<b>${where} · ${l.name}</b>: no header to remove; it passes the data up.`;
     if (step.action === 'route') return '<b>Router · reads the IP header</b>: the destination address says where to go, so it picks the next cable. It never looks at TCP or your data.';
     return `<b>${where}</b>: travels as electrical, light or radio signals.`;
   }
@@ -149,7 +156,7 @@ export function mountNetwork(root) {
       if (o.userData.node) o.material.opacity = o.userData.node === step.node && o.userData.layer === step.layer ? 0.85 : 0.28;
     });
     root.querySelectorAll('[data-layer]').forEach((li) => li.classList.toggle('current', Number(li.dataset.layer) === step.layer && !step.node.startsWith('wire')));
-    $('[data-msg]').innerHTML = describe(step) + (state.i === state.steps.length - 1 ? `<br><span class="ok-text">✓ Delivered: the server's app reads “${$('[data-text]').value || 'Hi!'}”.</span>` : '');
+    $('[data-msg]').innerHTML = describe(step) + (state.i === state.steps.length - 1 ? `<br><span class="ok-text">✓ Delivered: the server’s app reads “${$('[data-text]').value || 'Hi!'}”.</span>` : '');
   }
 
   root.querySelectorAll('input[name=model]').forEach((r) => r.addEventListener('change', () => {

@@ -18,7 +18,7 @@ export function mountMeiosis(root) {
     <div class="viewport" data-viewport></div>
     <aside class="panel">
       <h2>Meiosis</h2>
-      <p class="lede">Meiosis makes <b>sex cells</b> (eggs and sperm). It divides <b>twice</b>, so one cell becomes four, each with <b>half</b> the chromosomes. Pairs of chromosomes (one from each parent) swap pieces first, so every sex cell is genetically different. That is why siblings aren't identical.</p>
+      <p class="lede">Meiosis makes <b>sex cells</b> (eggs and sperm). It divides <b>twice</b>, so one cell becomes four, each with <b>half</b> the chromosomes. Pairs of chromosomes (one from each parent) swap pieces first, so every sex cell is genetically different. That is why siblings aren’t identical.</p>
 
       <div class="tabs four" data-stages>${MEIOSIS.map((s, i) => `<button data-stage="${i}">${s.name}</button>`).join('')}</div>
       <label class="slider-row wide"><span>Timeline</span><input type="range" min="0" max="6.99" step="0.01" value="0" data-t><output data-t-out></output></label>

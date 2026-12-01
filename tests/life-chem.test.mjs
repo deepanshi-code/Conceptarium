@@ -7,7 +7,8 @@ import { cell } from '../js/chem/electrochem.js';
 import { ROUTE, circuitOf, heartVisits } from '../js/bio/heart.js';
 import { STAGES, stageAt, counts } from '../js/bio/cellcycle.js';
 import { replicate, fragments, OKAZAKI } from '../js/bio/replication.js';
-import { potential, REST, PEAK } from '../js/bio/neuron.js';
+import { potential, phaseAt, REST, PEAK } from '../js/bio/neuron.js';
+import { analyze } from '../js/chem/vsepr.js';
 
 const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 
@@ -48,6 +49,39 @@ test('galvanic cells: Daniell 1.10 V, Zn/Ag 1.56 V, Nernst correction', () => {
   assert.equal(cell('Ag', 1, 'Zn', 1).n, 2);
   near(cell('Zn', 0.1, 'Cu', 1).E, 1.10 + 0.0296, 1e-4); // less product ion → higher voltage
   near(cell('Zn', 1, 'Ag', 0.1).E, 1.56 - 0.0296 * 2, 1e-4); // Q = [Zn²⁺]/[Ag⁺]² = 100
+});
+
+test('concentration cell: same metal, different concentrations gives a positive voltage; equal gives 0', () => {
+  near(cell('Cu', 0.001, 'Cu', 2).E, 0.0977, 1e-4); // (0.0592/2) log(2/0.001)
+  assert.equal(cell('Cu', 0.001, 'Cu', 2).anodeSide, 'left'); // the dilute side dissolves
+  assert.equal(cell('Cu', 2, 'Cu', 0.001).anodeSide, 'right');
+  near(cell('Cu', 2, 'Cu', 0.001).E, 0.0977, 1e-4);
+  near(cell('Ag', 0.5, 'Ag', 0.5).E, 0, 1e-12);
+  assert.equal(cell('Zn', 1, 'Cu', 1).anodeSide, 'left');
+  assert.equal(cell('Cu', 1, 'Zn', 1).anodeSide, 'right');
+});
+
+test('bond type follows what the pair does, not only the 1.7 cut-off', () => {
+  const hf = analyzeBond('HF');
+  assert.equal(hf.type, 'polar covalent'); // ΔEN 1.78, still covalent
+  assert.ok(hf.delta >= 1.7 && hf.ruleNote);
+  assert.equal(analyzeBond('NaCl').type, 'ionic');
+  for (const k of Object.keys(PAIRS)) {
+    const b = analyzeBond(k);
+    if (b.type === 'ionic') assert.ok(Number.isFinite(b.transfer), `${k} needs a transfer count`);
+    else assert.ok(Number.isFinite(b.shared), `${k} needs a shared-pair count`);
+  }
+});
+
+test('VSEPR ideal angles: XeF₂ is linear (180°), not the bipyramid’s 90/120', () => {
+  assert.equal(analyze('XeF2').ideal, 180);
+  assert.equal(analyze('CH4').ideal, 109.5);
+  assert.equal(analyze('XeF4').ideal, '90 and 180');
+});
+
+test('neuron: hyperpolarisation label does not credit the Na⁺/K⁺ pump', () => {
+  assert.ok(!/pump/.test(phaseAt(3, 30)));
+  assert.match(phaseAt(3, 30), /Hyperpolarisation/);
 });
 
 test('blood route: lungs come between right and left heart, body between left and right', () => {

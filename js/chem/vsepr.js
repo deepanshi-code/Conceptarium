@@ -20,7 +20,13 @@ export const MOLECULES = {
 
 const ELECTRON = { 2: 'Linear', 3: 'Trigonal planar', 4: 'Tetrahedral', 5: 'Trigonal bipyramidal', 6: 'Octahedral' };
 const HYBRID = { 2: 'sp', 3: 'sp²', 4: 'sp³', 5: 'sp³d', 6: 'sp³d²' };
-const IDEAL = { 2: 180, 3: 120, 4: 109.5, 5: '90 and 120', 6: 90 };
+// Ideal bond angles between the atoms actually present, keyed by "domains,lone pairs". With lone pairs in the
+// equatorial (XeF₂) or trans (XeF₄) slots, some angles of the parent geometry no longer occur between atoms.
+const IDEAL = {
+  '2,0': 180, '3,0': 120, '3,1': 120, '4,0': 109.5, '4,1': 109.5, '4,2': 109.5,
+  '5,0': '90, 120 and 180', '5,1': '90, 120 and 180', '5,2': '90 and 180', '5,3': 180,
+  '6,0': '90 and 180', '6,1': 90, '6,2': '90 and 180',
+};
 const SHAPE = {
   '2,0': 'Linear', '3,0': 'Trigonal planar', '3,1': 'Bent', '4,0': 'Tetrahedral', '4,1': 'Trigonal pyramidal', '4,2': 'Bent',
   '5,0': 'Trigonal bipyramidal', '5,1': 'Seesaw', '5,2': 'T-shaped', '5,3': 'Linear', '6,0': 'Octahedral', '6,1': 'Square pyramidal', '6,2': 'Square planar',
@@ -55,7 +61,7 @@ export function analyze(key) {
     electronGeometry: ELECTRON[domains],
     shape: SHAPE[`${domains},${m.lone}`],
     hybrid: HYBRID[domains],
-    ideal: IDEAL[domains],
+    ideal: IDEAL[`${domains},${m.lone}`],
     lonePairs: dirs.slice(0, m.lone),
     bonds: dirs.slice(m.lone),
   };
