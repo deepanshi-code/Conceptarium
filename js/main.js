@@ -2,6 +2,7 @@
 // mounts into #app and returns a cleanup. A view's code is only downloaded when it is first opened.
 import { mountHome } from './home.js';
 import { renderHowTo } from './coach.js';
+import { renderPredict } from './predict.js';
 import { attachToolbar, toggleFullscreen } from './toolbar.js';
 import { renderQuiz } from './quiz.js';
 import { coursesFor } from './courses.js';
@@ -356,6 +357,7 @@ function layoutPanel(panel, concept) {
     pane.replaceChildren(section);
   }
   renderHowTo(explore, concept);
+  renderPredict(explore, concept, app); // "Predict, then check" goes above the how-to steps
   const tabs = panel.querySelector('.panel-tabs');
   const available = PANES.filter(([name]) => panel.querySelector(`:scope > .pane[data-pane="${name}"]`));
   tabs.innerHTML = available.map(([name, label], i) => `<button type="button" role="tab" id="tab-${name}" aria-controls="pane-${name}" data-show="${name}"><b>${i + 1}</b> ${label}</button>`).join('');

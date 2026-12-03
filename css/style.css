@@ -1135,3 +1135,29 @@ html.intro .topbar, html.intro #app, html.intro body::before { visibility: hidde
 .view-tools button svg { flex: none; }
 .quiz-mark { font-weight: 600; }
 
+
+/* --- Predict, then check (top of the Explore tab) --------------------------------------------------------- */
+.predict { margin: 0 0 16px; padding: 16px 16px 14px; border-radius: 14px; border: 1px solid rgba(251, 191, 36, 0.45); background: linear-gradient(160deg, rgba(251, 191, 36, 0.09), rgba(124, 58, 237, 0.08)); }
+.predict.done { padding: 10px 14px; }
+.predict-kicker { margin: 0 0 8px; font: 700 11px/1.4 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #fcd34d; }
+.predict.done .predict-kicker { margin-bottom: 4px; }
+.predict-q { margin: 0 0 12px; font-size: 15px; line-height: 1.55; }
+.predict-options { display: grid; gap: 8px; margin-bottom: 12px; }
+.predict-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: rgba(var(--ink-rgb), 0.03); color: var(--text); font: 500 14px/1.35 Inter, system-ui, sans-serif; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.predict-opt::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); }
+.predict-opt:hover:not(:disabled) { border-color: #fbbf24; }
+.predict-opt[aria-pressed="true"] { border-color: #fbbf24; background: rgba(251, 191, 36, 0.1); }
+.predict-opt[aria-pressed="true"]::before { border-color: #fbbf24; background: radial-gradient(circle, #fbbf24 0 45%, transparent 50%); }
+.predict-opt:disabled { cursor: default; }
+.predict-opt.right { border-color: var(--ok); background: rgba(94, 234, 212, 0.12); }
+.predict-opt.right::before { border-color: var(--ok); background: radial-gradient(circle, var(--ok) 0 45%, transparent 50%); }
+.predict-opt.wrong { border-color: var(--danger); background: rgba(255, 107, 139, 0.1); }
+.predict-go { width: 100%; }
+.predict-go:disabled { opacity: 0.55; cursor: not-allowed; }
+.predict-hint, .predict-watch { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.predict-watch { color: #fcd34d; }
+.predict-result { margin-top: 4px; padding: 12px 14px; border-radius: 10px; border-left: 3px solid var(--ok); background: rgba(94, 234, 212, 0.07); font-size: 14px; line-height: 1.55; }
+.predict-result.wrong { border-left-color: var(--danger); background: rgba(255, 107, 139, 0.07); }
+.predict-result p { margin: 0 0 6px; }
+.predict-result:focus { outline: none; }
+.predict-next, .predict-done { margin: 0; color: var(--muted); font-size: 13px; }

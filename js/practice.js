@@ -4,6 +4,7 @@
 import { GENERATORS, checkAnswer, seeded } from './practice/problems.js';
 import { recordPractice, progressFor } from './progress.js';
 import { num } from './format.js';
+import { applyActions } from './model-actions.js';
 
 export { hasPractice } from './practice/paths.js';
 
@@ -64,19 +65,7 @@ export function renderPractice(panel, concept, viewRoot, seed) {
 
   // Drive the view's own controls, so the model and its readouts update exactly as if the student had set them.
   function loadIntoModel() {
-    for (const [kind, sel, value] of problem.load) {
-      const el = viewRoot.querySelector(sel);
-      if (!el) continue;
-      if (kind === 'click') el.click();
-      else if (kind === 'radio') { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); }
-      else if (kind === 'check') { el.checked = value; el.dispatchEvent(new Event('change', { bubbles: true })); }
-      else if (kind === 'select') { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }
-      else {
-        if (el.type === 'range') el.step = 'any'; // exact values, not rounded to the slider's step
-        el.value = value;
-        el.dispatchEvent(new Event(kind === 'change' ? 'change' : 'input', { bubbles: true }));
-      }
-    }
+    applyActions(viewRoot, problem.load);
     const fb = section.querySelector('[data-fb]');
     fb.className = 'feedback';
     fb.textContent = 'Loaded: the 3D model now shows this problem. Its readouts (in 1 Explore) are a good way to check your working.';

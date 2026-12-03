@@ -7,7 +7,7 @@
 //   • Google Fonts: the saved copy straight away, refreshed in the background.
 // Bump VERSION on every deploy (and whenever the list below changes): a new VERSION makes browsers install a fresh
 // copy and delete the old caches on activation. tests/routes.test.mjs checks that every file listed here exists.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `conceptarium-${VERSION}`;
 
 // The home page and everything it needs, saved at install so the app opens offline right away. This includes the
@@ -19,7 +19,7 @@ const CORE = [
   './js/boot.js', './js/main.js', './js/welcome.js', './js/tour.js', './js/catalog.js', './js/courses.js',
   './js/home.js', './js/sky.js', './js/stage.js', './js/interact.js', './js/coach.js', './js/toolbar.js',
   './js/quiz.js', './js/progress.js', './js/palette.js', './js/share.js', './js/ask.js', './js/ui.js',
-  './js/format.js', './js/motion.js',
+  './js/format.js', './js/motion.js', './js/predict.js', './js/predict-data.js', './js/model-actions.js',
   './js/ask/engine.js',
   './js/practice.js', './js/practice/paths.js', './js/practice/problems.js', './js/practice/more.js',
   // Solvers imported by the practice problems.

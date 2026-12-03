@@ -158,10 +158,11 @@ export function mountInduction(root) {
     else readout();
   });
   bind('[data-speed]', 'speed', (v) => `${v}×`, false);
-  bind('[data-N]', 'N', (v) => v, true);
+  // Turns are whole numbers: a fractional count would make an impossible coil (and break its 3D tube).
+  bind('[data-N]', 'N', (v) => Math.round(v), true);
   bind('[data-Vp]', 'Vp', (v) => `${v} V`, false);
-  bind('[data-Np]', 'Np', (v) => v, true);
-  bind('[data-Ns]', 'Ns', (v) => v, true);
+  bind('[data-Np]', 'Np', (v) => Math.round(v), true);
+  bind('[data-Ns]', 'Ns', (v) => Math.round(v), true);
 
   stage.onFrame((dt) => {
     state.t += dt;

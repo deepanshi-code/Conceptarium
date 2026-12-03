@@ -1,0 +1,140 @@
+// "Predict, then check" questions. Before playing with a model, the student commits to a guess about what one change
+// will do; then the model is set to the starting state, the change is animated, and the card explains the result.
+// Guessing first is one of the best-supported ways to make a concept stick (predict–observe–explain).
+//
+// Each entry: question, options, the right option, why (shown after), and two lists of control actions in the
+// same format as practice problems' "Load into the model" ([kind, selector, value], see model-actions.js):
+//   setup  – the starting state the question describes (applied instantly),
+//   change – the one change the question asks about (animated, so the student watches it happen).
+// tests/predict.test.mjs re-derives every answer from the same solvers the 3D views use.
+
+export const PREDICTIONS = {
+  beam: {
+    question: 'A 20 kN load sits at the middle of a 4 m simply supported beam. If the span is doubled to <b>8 m</b> (load still in the middle), the maximum bending moment becomes…',
+    options: ['About the same', 'Twice as large', 'Four times as large'],
+    answer: 1,
+    why: 'M<sub>max</sub> = PL/4 grows in proportion to the span: 20 kN·m at 4 m, 40 kN·m at 8 m. (It is the <i>deflection</i> that grows much faster, with L³.)',
+    setup: [['radio', 'input[name="type"][value="simply"]'], ['set', '[data-P]', 20], ['set', '[data-a]', 0.5], ['set', '[data-L]', 4]],
+    change: [['set', '[data-L]', 8]],
+    watch: 'Watch the bending moment peak in the diagram and the results table.',
+  },
+  projectile: {
+    question: 'Thrown at 20 m/s and 30° (no air resistance), a ball lands about 35 m away. Thrown at the same speed at <b>60°</b>, it lands…',
+    options: ['Closer', 'At the same distance', 'Farther'],
+    answer: 1,
+    why: 'Range = v² sin 2θ / g, and sin 60° = sin 120°: angles that add up to 90° give the same range. The 60° throw just goes higher and stays up longer.',
+    setup: [['click', '[data-planet="earth"]'], ['check', '[data-drag]', false], ['set', '[data-h]', 0], ['set', '[data-v]', 20], ['set', '[data-angle]', 30]],
+    change: [['set', '[data-angle]', 60]],
+    watch: 'Compare where the two paths land.',
+  },
+  gaslaws: {
+    question: 'A gas is held in a fixed volume at 300 K. If it is heated to <b>600 K</b>, its pressure becomes…',
+    options: ['Half as much', 'Twice as much', 'Four times as much'],
+    answer: 1,
+    why: 'At fixed volume, P ∝ T in kelvin (Gay-Lussac): doubling the absolute temperature doubles the pressure. The particles move faster and hit the walls harder and more often.',
+    setup: [['radio', 'input[name="hold"][value="V"]'], ['set', '[data-n]', 100], ['set', '[data-V]', 5], ['set', '[data-T]', 300]],
+    change: [['set', '[data-T]', 600]],
+    watch: 'Watch the particles speed up and the pressure reading.',
+  },
+  circuits: {
+    question: 'Three equal 6 Ω resistors are connected in <b>series</b> to a 12 V battery. If they are rewired in <b>parallel</b>, the current from the battery becomes…',
+    options: ['3 times larger', '9 times larger', '3 times smaller'],
+    answer: 1,
+    why: 'Series: 18 Ω, so I = 12/18 ≈ 0.67 A. Parallel: 6/3 = 2 Ω, so I = 12/2 = 6 A. The resistance drops by 9×, so the current rises by 9×.',
+    setup: [['click', '[data-layout="series"]'], ['set', '[data-V]', 12], ['set', '[data-r="0"]', 6], ['set', '[data-r="1"]', 6], ['set', '[data-r="2"]', 6]],
+    change: [['click', '[data-layout="parallel"]']],
+    watch: 'Watch the speed of the moving charges and the current in the table.',
+  },
+  shm: {
+    question: 'A pendulum 0.5 m long swings with a small angle. If it is made <b>four times longer</b> (2 m), one full swing takes…',
+    options: ['Four times as long', 'Twice as long', 'The same time'],
+    answer: 1,
+    why: 'For small swings, T = 2π√(L/g): the period grows with the square root of the length, so 4× longer gives √4 = 2× the period (1.42 s → 2.84 s).',
+    setup: [['radio', 'input[name="sys"][value="pendulum"]'], ['check', '[data-moon]', false], ['set', '[data-th]', 10], ['set', '[data-L]', 0.5]],
+    change: [['set', '[data-L]', 2]],
+    watch: 'Watch the swing slow down and the period reading.',
+  },
+  sampling: {
+    question: 'A camera takes 10 pictures a second of a wheel turning <b>9 times a second</b>. In the video, the wheel seems to turn…',
+    options: ['9 times a second', 'Once a second', '19 times a second'],
+    answer: 1,
+    why: 'Between frames the wheel turns 0.9 of a turn, which looks like 0.1 of a turn backwards. 9 Hz sampled at 10 Hz aliases to |9 − 10| = 1 Hz. You need more than 2 × 9 = 18 pictures a second to see it truly.',
+    setup: [['set', '[data-fs]', 10], ['set', '[data-f]', 1]],
+    change: [['set', '[data-f]', 9]],
+    watch: 'Compare the real wheel with what the camera sees.',
+  },
+  induction: {
+    question: 'A transformer with 10 primary turns and 2 secondary turns runs on 230 V. If the secondary turns are <b>doubled to 4</b>, the output voltage becomes…',
+    options: ['Half', 'Twice as large', 'The same'],
+    answer: 1,
+    why: 'V<sub>s</sub> / V<sub>p</sub> = N<sub>s</sub> / N<sub>p</sub>: twice the secondary turns gives twice the output voltage, 46 V → 92 V.',
+    setup: [['radio', 'input[name="mode"][value="transformer"]'], ['set', '[data-Vp]', 230], ['set', '[data-Np]', 10], ['set', '[data-Ns]', 2]],
+    change: [['set', '[data-Ns]', 4]],
+    watch: 'Watch the output voltage reading.',
+  },
+  paging: {
+    question: 'With FIFO page replacement and <b>3 frames</b>, the reference string 1 2 3 4 1 2 5 1 2 3 4 5 causes 9 page faults. With <b>4 frames</b> (more memory), it causes…',
+    options: ['Fewer faults', 'The same number', 'More faults'],
+    answer: 2,
+    why: 'Surprise: 10 faults. This is <b>Belady’s anomaly</b>: with FIFO, more frames can mean more faults, because the page evicted first is not the one needed last. LRU and Optimal never do this.',
+    setup: [['click', '[data-preset="belady"]'], ['click', '[data-algo="fifo"]'], ['set', '[data-frames]', 3]],
+    change: [['set', '[data-frames]', 4]],
+    watch: 'Watch the fault count in the results.',
+  },
+  scheduling: {
+    question: 'Four jobs arrive together: one long job (12 units) first, then three short ones (2, 3 and 1). With <b>FCFS</b> the average waiting time is 10.75. With <b>SJF</b> (shortest job first), it becomes…',
+    options: ['About the same', 'Roughly halved', 'About four times smaller'],
+    answer: 2,
+    why: 'SJF runs 1, 2, 3, then 12: the short jobs wait 0, 1 and 3, the long one 6, so the average is 2.5. Under FCFS everyone queues behind the long job (the <b>convoy effect</b>).',
+    setup: [['click', '[data-preset="convoy"]'], ['click', '[data-algo="fcfs"]']],
+    change: [['click', '[data-algo="sjf"]']],
+    watch: 'Watch the Gantt chart reorder and the average waiting time.',
+  },
+  fluid: {
+    question: 'Water flows steadily through a pipe. Where the pipe narrows to <b>half its diameter</b>, the water moves…',
+    options: ['Twice as fast', 'Four times as fast', 'At the same speed'],
+    answer: 1,
+    why: 'The same volume passes every second (Q = A·v). Half the diameter is a quarter of the area, so the speed is 4×. By Bernoulli, the pressure there drops: that is how a venturi meter measures flow.',
+    setup: [['set', '[data-Q]', 10], ['set', '[data-ratio]', 1]],
+    change: [['set', '[data-ratio]', 0.5]],
+    watch: 'Watch the particles speed up in the throat and the pressure columns.',
+  },
+  acidbase: {
+    question: 'A 0.1 M hydrochloric acid solution has pH 1. If it is <b>diluted 10 times</b> (to 0.01 M), its pH becomes…',
+    options: ['2', '0.5', '10'],
+    answer: 0,
+    why: 'pH = −log[H⁺]. For a strong acid [H⁺] equals its concentration, so 10× less H⁺ raises the pH by exactly 1. Every step on the pH scale is a factor of 10.',
+    setup: [['radio', 'input[name="mode"][value="explore"]'], ['select', '[data-sub]', 'HCl'], ['set', '[data-c]', -1]],
+    change: [['set', '[data-c]', -2]],
+    watch: 'Watch the indicator colour and the pH reading.',
+  },
+  hanoi: {
+    question: 'Moving a tower of <b>3 disks</b> takes at least 7 moves. A tower of <b>4 disks</b> takes at least…',
+    options: ['8 moves', '15 moves', '28 moves'],
+    answer: 1,
+    why: 'To move 4 disks: move the top 3 aside (7), move the biggest (1), move the 3 back on top (7): 7 + 1 + 7 = 15. Each extra disk doubles the work plus one, so n disks need 2ⁿ − 1 moves.',
+    setup: [['set', '[data-speed]', 6], ['set', '[data-n]', 3]],
+    change: [['set', '[data-n]', 4], ['click', '[data-solve]']],
+    watch: 'Watch the move counter as it solves.',
+  },
+  gears: {
+    question: 'A 20-tooth gear at 60 rpm drives a 40-tooth gear, which turns at 30 rpm the opposite way. If an <b>idler gear</b> (30 teeth) is put between them, the 40-tooth gear turns…',
+    options: ['Faster', 'At 30 rpm, but the other way round', 'Slower'],
+    answer: 1,
+    why: 'An idler’s teeth cancel out: 60 × (20/30) × (30/40) = 30 rpm, the same as before. Each meshing pair reverses the direction, so the idler only flips which way the output turns.',
+    setup: [['radio', 'input[name="mode"][value="simple"]'], ['click', '[data-count="-1"]'], ['set', '[data-rpm]', 60], ['set', '[data-t="0"]', 20], ['set', '[data-t="1"]', 40]],
+    change: [['click', '[data-count="1"]'], ['set', '[data-t="2"]', 40], ['set', '[data-t="1"]', 30]],
+    watch: 'Watch the speed and arrow on the last gear.',
+  },
+  search: {
+    question: 'Binary search finds any item in <b>15 sorted items</b> in at most 4 comparisons. With <b>63 items</b> (more than four times as many), it needs at most…',
+    options: ['16 comparisons', '6 comparisons', '8 comparisons'],
+    answer: 1,
+    why: 'Each comparison halves what is left, so the worst case is ⌈log₂(n + 1)⌉: 4 for 15 items, 6 for 63, about 20 for a million. Doubling the data costs only one more step.',
+    setup: [['radio', 'input[name="n"][value="15"]']],
+    change: [['radio', 'input[name="n"][value="63"]']],
+    watch: 'Watch the worst-case count as the row of boxes grows.',
+  },
+};
+
+export const hasPrediction = (path) => Boolean(PREDICTIONS[path]);
