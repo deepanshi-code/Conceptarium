@@ -10,6 +10,7 @@ const KINDS = {
   steps: ['🧭', 'How to use the model'],
   quiz: ['✓', 'Explained'],
   example: ['✎', 'Worked example'],
+  general: ['✦', 'About Conceptarium'],
 };
 const REPO_ISSUES = 'https://github.com/deepanshi-code/Conceptarium/issues/new';
 
@@ -50,7 +51,7 @@ function suggestions(concept) {
       `${t}: in real life`,
     ];
   }
-  return ['What is bending moment?', 'Round robin scheduling', 'What is pH?', 'Learning rate too high'];
+  return ['What is this app about?', 'How do I start?', 'What is bending moment?', 'Round robin scheduling'];
 }
 
 export function openAsk() {
@@ -101,6 +102,12 @@ export function openAsk() {
     }
     results.innerHTML = hits.map(({ doc }) => {
       const [icon, label] = KINDS[doc.kind];
+      if (doc.kind === 'general') { // about the site itself: no concept to open
+        return `<article class="ask-card" style="--c:var(--accent)">
+          <p class="ask-kind"><span aria-hidden="true">${icon}</span> ${label}</p>
+          <div class="ask-body">${doc.html}</div>
+        </article>`;
+      }
       const here = doc.path === concept?.path;
       const color = SUBJECTS[findByPath(doc.path)?.subject]?.color ?? 'var(--accent)';
       const link = doc.kind === 'example'

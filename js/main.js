@@ -17,6 +17,7 @@ const loadPractice = () => (practiceModule ??= import('./practice.js').catch((e)
 import { showWelcome, autoWelcome } from './welcome.js';
 import { stageFor } from './stage.js';
 import { scrollBehavior } from './motion.js';
+import { startNebula } from './nebula.js';
 import { CATALOG, SUBJECTS, findByPath } from './catalog.js';
 import { parseHash, applyState, shareLink, reportLink, REPO_URL } from './share.js';
 
@@ -456,6 +457,7 @@ document.querySelector('[data-ask-open]')?.addEventListener('click', openAsk);
 // Back/Forward (or any route change) closes Ask and quick search, so they don't sit over the new page.
 // No focus restore: the page underneath is being replaced.
 window.addEventListener('hashchange', () => { closeAsk({ restore: false }); closePalette({ restore: false }); });
+startNebula(); // usually already started by boot.js; safe to call twice
 window.addEventListener('hashchange', render);
 window.addEventListener('concept-change', () => refreshChrome());
 // Opening the site on the home page plays the welcome intro (not when arriving through a link to a concept,

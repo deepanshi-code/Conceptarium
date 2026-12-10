@@ -144,10 +144,18 @@ export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLengt
   let slowFrames = 0;
   let sinceFrame = 0;
   let lastLabelKey = '';
+  let warmed = false;
   const minFrame = maxFps ? 1 / maxFps - 0.002 : 0;
   renderer.setAnimationLoop(() => {
     // Nothing to draw while scrolled away, in a background tab, or under the full-screen welcome intro.
-    if (!onScreen || document.hidden || document.body.classList.contains('welcome-open')) { clock.getDelta(); return; }
+    if (!onScreen || document.hidden || document.body.classList.contains('welcome-open')) {
+      clock.getDelta();
+      // But prepare the scene once (compile its shaders) while nobody is looking: otherwise that work happens the
+      // moment it scrolls into view and freezes the page mid-scroll (the home page's concept sky).
+      if (!warmed && scene.children.length && !document.hidden) { warmed = true; renderer.compile(scene, camera); }
+      return;
+    }
+    warmed = true;
     sinceFrame += clock.getDelta();
     if (sinceFrame <= 0 || sinceFrame < minFrame) return; // never hand a frame callback dt = 0
     // Clamp dt so a long pause (tab switch, GC hiccup) doesn't make animations jump.

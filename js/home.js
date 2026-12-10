@@ -8,6 +8,8 @@ import { progressFor, summary, resetProgress } from './progress.js';
 import { COURSES } from './courses.js';
 import { hasPractice } from './practice/paths.js';
 import { scrollBehavior } from './motion.js';
+import { startTour } from './tour.js';
+import { openAsk } from './ask.js';
 
 const TRY = ['sections', 'sorting', 'waves', 'structures/tree'];
 
@@ -15,24 +17,26 @@ export function mountHome(root) {
   const tryChips = TRY.map((path) => CATALOG.find((c) => c.path === path)).filter(Boolean);
   root.innerHTML = `
     <section class="hero">
-      <div class="hero-sky" data-sky aria-hidden="true"></div>
-      <div class="hero-grid" data-tiles aria-hidden="true"></div>
       <div class="hero-copy">
-        <p class="eyebrow blur-in" style="--d:0s"><span class="dot"></span>A planetarium for engineering concepts</p>
-        <h1 class="blur-in" style="--d:0.1s">See the concepts you were told to <em>imagine</em></h1>
-        <p class="script blur-in" style="--d:0.3s">from textbook diagrams to living 3D</p>
-        <p class="hero-sub blur-in" style="--d:0.45s">${CATALOG.length} interactive 3D models. Drag them, change the numbers, see what happens.</p>
-        <form class="search-bar blur-in" style="--d:0.6s" data-hero-search>
+        <p class="eyebrow blur-in" style="--d:0s">A planetarium for engineering concepts</p>
+        <h1 class="blur-in" style="--d:0.1s">See the concepts you were told to imagine.</h1>
+        <p class="hero-sub blur-in" style="--d:0.3s">${CATALOG.length} interactive 3D models across ${Object.keys(SUBJECTS).length} subjects. Move them, change the numbers, and watch the theory happen.</p>
+        <form class="search-bar blur-in" style="--d:0.45s" data-hero-search>
           <span class="search-icon" aria-hidden="true">⌕</span>
           <input type="search" placeholder="Search a concept: projection, AVL, Fourier…" aria-label="Search concepts" data-hero-input>
-          <button class="btn" type="submit">Explore →</button>
+          <button class="btn" type="submit">Explore</button>
         </form>
-        <div class="try blur-in" style="--d:0.75s">
-          <span>Try:</span>
-          ${tryChips.map((c) => `<a class="try-chip" href="#/${c.path}"><b>#</b> ${c.title}</a>`).join('')}
+        <div class="try blur-in" style="--d:0.6s">
+          <span>Try</span>
+          ${tryChips.map((c) => `<a class="try-chip" href="#/${c.path}">${c.title}</a>`).join('')}
         </div>
       </div>
-      <a class="scroll-cue" href="#sky" data-scroll="#sky">See the concept sky ↓</a>
+      <nav class="hero-index blur-in" style="--d:0.75s" aria-label="On this page">
+        <a href="#sky" data-scroll="#sky">The concept sky</a>
+        <a href="#catalog" data-scroll="#catalog">All concepts</a>
+        <button type="button" data-hero-tour>Take the tour</button>
+        <button type="button" data-hero-ask>Ask a question</button>
+      </nav>
     </section>
 
     <section class="sky-section" id="sky">
@@ -144,6 +148,8 @@ export function mountHome(root) {
     renderCards();
     $('#catalog').scrollIntoView({ behavior: scrollBehavior() });
   });
+  $('[data-hero-tour]').addEventListener('click', () => startTour());
+  $('[data-hero-ask]').addEventListener('click', () => openAsk());
   root.querySelectorAll('[data-scroll]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     $(a.dataset.scroll).scrollIntoView({ behavior: scrollBehavior() });
@@ -196,16 +202,14 @@ export function mountHome(root) {
 
   renderProgress();
   renderCards();
-  scatterTiles($('[data-tiles]'));
 
-  // The two 3D skies compile their shaders when built, which briefly freezes the page. Under the welcome intro
-  // that would make "hello" stutter, so they are built once the intro closes.
-  let heroSky = null;
+  // The 3D concept sky compiles its shaders when built, which briefly freezes the page. Under the welcome intro
+  // that would make "hello" stutter, so it is built once the intro closes. (The hero itself sits on the generated
+  // nebula backdrop, js/nebula.js, which needs no 3D scene.)
   let map = null;
   let gone = false;
   const build = () => {
-    if (gone || heroSky) return;
-    heroSky = buildSky($('[data-sky]'), { mode: 'hero', scrollEl: root });
+    if (gone || map) return;
     map = buildSky($('[data-map]'), { mode: 'map' });
   };
   if (document.body.classList.contains('welcome-open')) window.addEventListener('welcome-closed', build, { once: true });
@@ -218,21 +222,6 @@ export function mountHome(root) {
     barSize.disconnect();
     root.style.removeProperty('--home-bar-h');
     document.body.classList.remove('scrolled');
-    heroSky?.dispose();
     map?.dispose();
   };
-}
-
-// A few grid squares that glow and fade at random, over the faint grid lines drawn in CSS.
-function scatterTiles(container) {
-  const CELL = 48;
-  for (let i = 0; i < 22; i++) {
-    const tile = document.createElement('span');
-    tile.className = 'tile';
-    tile.style.left = `${Math.floor(Math.random() * 40) * CELL}px`;
-    tile.style.top = `${Math.floor(Math.random() * 16) * CELL}px`;
-    tile.style.animationDelay = `${(Math.random() * 6).toFixed(2)}s`;
-    tile.style.animationDuration = `${(4 + Math.random() * 4).toFixed(2)}s`;
-    container.appendChild(tile);
-  }
 }
