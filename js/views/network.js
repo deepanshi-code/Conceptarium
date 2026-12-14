@@ -26,7 +26,12 @@ export function mountNetwork(root) {
       </label>
       <div class="btn-row">
         <button class="btn" data-play>▶ Send</button>
-        <button class="btn secondary" data-step>Next step</button>
+        <button class="btn secondary" data-replay>↺ Replay</button>
+      </div>
+      <div class="btn-row player-row">
+        <button class="btn small secondary" data-step-back aria-label="Previous step">◀ Back</button>
+        <button class="btn small secondary" data-step aria-label="Next step">Next ▶</button>
+        <span class="step-count" data-count></span>
       </div>
       <label class="slider-row wide"><span>Speed</span><input type="range" min="0.5" max="3" step="0.25" value="1" data-speed><output data-speed-out>1×</output></label>
 
@@ -90,13 +95,27 @@ export function mountNetwork(root) {
     state.i = -1;
     state.playing = false;
     $('[data-play]').textContent = '▶ Send';
+    showStart();
+    packet.position.copy(state.anchor); // a fresh send starts in place; stepping back to the start glides
+  }
+
+  // Step −1: the message waiting at the top of the sender, before any header is added.
+  function showStart() {
+    state.i = -1;
     // The bare data waits at the top of the sender.
     state.anchor.set(STATIONS.sender, layerY(0), PACKET_Z);
-    packet.position.copy(state.anchor);
     syncBlocks([]);
     world.children.forEach((o) => { if (o.userData.node) o.material.opacity = 0.28; });
     root.querySelectorAll('[data-layer]').forEach((li) => li.classList.remove('current'));
     $('[data-msg]').innerHTML = `Your message “<b>${$('[data-text]').value || 'Hi!'}</b>” is ready at the Application layer. Press Send.`;
+    updateButtons();
+  }
+
+  function updateButtons() {
+    const n = state.steps.length;
+    $('[data-step-back]').disabled = state.i < 0;
+    $('[data-step]').disabled = state.i >= n - 1;
+    $('[data-count]').textContent = state.i >= 0 ? `Step ${state.i + 1} of ${n}` : `${n} steps`;
   }
 
   // The packet is a row of blocks: outermost header on the left, the data on the right.
@@ -148,7 +167,14 @@ export function mountNetwork(root) {
       $('[data-play]').textContent = '▶ Send again';
       return;
     }
-    const step = state.steps[++state.i];
+    showStep(state.i + 1);
+  }
+
+  // Each step records where the packet is and which headers it carries, so any step can be shown again directly.
+  function showStep(i) {
+    if (i < 0) return showStart();
+    state.i = i;
+    const step = state.steps[i];
     const x = step.node === 'wire1' ? (STATIONS.sender + STATIONS.router) / 2 : step.node === 'wire2' ? (STATIONS.router + STATIONS.receiver) / 2 : STATIONS[step.node];
     state.anchor.set(x, step.node.startsWith('wire') ? 0.6 : layerY(step.layer), PACKET_Z);
     syncBlocks(step.headers);
@@ -157,7 +183,13 @@ export function mountNetwork(root) {
     });
     root.querySelectorAll('[data-layer]').forEach((li) => li.classList.toggle('current', Number(li.dataset.layer) === step.layer && !step.node.startsWith('wire')));
     $('[data-msg]').innerHTML = describe(step) + (state.i === state.steps.length - 1 ? `<br><span class="ok-text">✓ Delivered: the server’s app reads “${$('[data-text]').value || 'Hi!'}”.</span>` : '');
+    updateButtons();
   }
+
+  const pause = () => {
+    state.playing = false;
+    $('[data-play]').textContent = state.i >= state.steps.length - 1 ? '▶ Send again' : state.i < 0 ? '▶ Send' : '▶ Continue';
+  };
 
   root.querySelectorAll('input[name=model]').forEach((r) => r.addEventListener('change', () => {
     state.model = r.value;
@@ -172,10 +204,20 @@ export function mountNetwork(root) {
     state.clock = 0;
   });
   $('[data-step]').addEventListener('click', () => {
-    state.playing = false;
-    $('[data-play]').textContent = '▶ Continue';
-    if (state.i >= state.steps.length - 1) reset();
-    advance();
+    if (state.i >= state.steps.length - 1) return;
+    showStep(state.i + 1);
+    pause();
+  });
+  $('[data-step-back]').addEventListener('click', () => {
+    if (state.i < 0) return;
+    showStep(state.i - 1);
+    pause();
+  });
+  $('[data-replay]').addEventListener('click', () => {
+    reset();
+    state.playing = true;
+    state.clock = 0;
+    $('[data-play]').textContent = '❚❚ Pause';
   });
   $('[data-speed]').addEventListener('input', (e) => {
     state.speed = Number(e.target.value);

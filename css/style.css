@@ -556,6 +556,7 @@ legend { color: var(--muted); padding: 0 6px; font: 600 10px/1 var(--font-mono);
 .btn:disabled { opacity: 0.45; cursor: default; }
 .undo-row { align-items: center; gap: 10px; margin-top: 8px; }
 .undo-row .hint { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.player-row .step-count { align-self: center; margin-left: auto; }
 .step-count { font-weight: 500; color: var(--muted); font-size: 12px; letter-spacing: 0; text-transform: none; }
 .complexity { margin-top: 0; font-size: 12px; }
 

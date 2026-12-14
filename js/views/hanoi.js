@@ -22,6 +22,11 @@ export function mountHanoi(root) {
         <button class="btn" data-solve>▶ Watch it solve</button>
         <button class="btn secondary" data-reset>Reset</button>
       </div>
+      <div class="btn-row player-row">
+        <button class="btn small secondary" data-step-back aria-label="Undo the last move">◀ Back</button>
+        <button class="btn small secondary" data-step-fwd aria-label="Make the next move of the solution">Next ▶</button>
+        <button class="btn small secondary" data-replay>↺ Replay</button>
+      </div>
       <label class="slider-row wide"><span>Speed</span><input type="range" min="0.5" max="6" step="0.5" value="1.5" data-speed><output data-speed-out>1.5×</output></label>
 
       <div class="readout">
@@ -39,7 +44,10 @@ export function mountHanoi(root) {
   const stage = createStage($('[data-viewport]'), { cameraPosition: [0, 5, 14.5], axes: false, grid: false });
   stage.controls.target.set(0, 1.2, 0);
   const scene = stage.scene;
-  const state = { n: 3, pegs: [], meshes: new Map(), moves: 0, held: null, queue: [], anim: null, solving: false, speed: 1.5 };
+  // plan: the recursive solution's moves; step: how many of them are on the board.
+  // done: every move made (by the solver or by hand), newest last, so Back can take any of them back.
+  const state = { n: 3, pegs: [], meshes: new Map(), moves: 0, held: null, plan: [], step: 0, done: [], anim: null, solving: false, speed: 1.5 };
+  const NO_CALLS = '<li class="dim">Press “Watch it solve” to see the recursive calls.</li>';
 
   const boardGroup = new THREE.Group();
   scene.add(boardGroup);
@@ -73,13 +81,32 @@ export function mountHanoi(root) {
       boardGroup.add(m);
       state.meshes.set(size, m);
     }
-    Object.assign(state, { moves: 0, held: null, queue: [], anim: null, solving: false });
+    Object.assign(state, { moves: 0, held: null, plan: [], step: 0, done: [], anim: null, solving: false });
     $('[data-solve]').textContent = '▶ Watch it solve';
     $('[data-min]').textContent = 2 ** state.n - 1;
     $('[data-moves]').textContent = 0;
-    $('[data-stack]').innerHTML = '<li class="dim">Press “Watch it solve” to see the recursive calls.</li>';
+    $('[data-stack]').innerHTML = NO_CALLS;
     setMsg('Your turn: <b>click a peg</b> to pick up its top disk, then click where it should go.');
     highlight(null);
+    updateButtons();
+  }
+
+  const planActive = () => state.plan.length > 0 && state.step < state.plan.length;
+  function updateButtons() {
+    $('[data-step-back]').disabled = !state.done.length;
+    $('[data-step-fwd]').disabled = state.plan.length > 0 && !planActive();
+  }
+  function showCalls(m) {
+    $('[data-stack]').innerHTML = m ? m.stack.map((call, i) => `<li style="--depth:${i}" class="${i === m.stack.length - 1 ? 'current' : ''}">${call}</li>`).join('') : NO_CALLS;
+  }
+  function pause() {
+    state.solving = false;
+    $('[data-solve]').textContent = planActive() ? '▶ Continue' : '▶ Watch it solve';
+  }
+  // Start the recursive solution from a fresh tower.
+  function newPlan() {
+    reset();
+    state.plan = hanoiMoves(state.n);
   }
 
   const setMsg = (m) => { $('[data-msg]').innerHTML = m; };
@@ -88,10 +115,11 @@ export function mountHanoi(root) {
   }
 
   // Animate one move: lift, slide across, drop.
-  function startMove(from, to, after) {
+  function startMove(from, to, after, { auto = false, undo = false } = {}) {
     const disk = state.pegs[from].at(-1);
     const err = applyMove(state.pegs, from, to);
     if (err) return err;
+    if (!undo) state.done.push({ from, to, disk, auto });
     const mesh = state.meshes.get(disk);
     const start = mesh.position.clone();
     const end = new THREE.Vector3(PEG_X[to], restY(to, state.pegs[to].length - 1), 0);
@@ -99,8 +127,9 @@ export function mountHanoi(root) {
     const path = new THREE.CurvePath();
     for (let i = 0; i < 3; i++) if (pts[i].distanceTo(pts[i + 1]) > 1e-4) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
     state.anim = { mesh, path, u: 0, after };
-    state.moves += 1;
+    state.moves += undo ? -1 : 1;
     $('[data-moves]').textContent = state.moves;
+    updateButtons();
     return null;
   }
 
@@ -110,17 +139,46 @@ export function mountHanoi(root) {
     setMsg(state.moves === best ? `🎉 Solved in <b>${best}</b> moves, the minimum!` : `Solved in ${state.moves} moves. The minimum is ${best}: can you match it?`);
   }
 
-  function nextAuto() {
-    const m = state.queue.shift();
-    if (!m) {
-      state.solving = false;
-      $('[data-solve]').textContent = '▶ Watch it solve';
+  // Make the solution's next move. While solving, each finished move starts the next one.
+  function playStep() {
+    const m = state.plan[state.step];
+    state.step += 1;
+    showCalls(m);
+    setMsg(`Move ${state.step} of ${state.plan.length}: disk <b>${m.disk}</b> from ${PEG_NAMES[m.from]} to ${PEG_NAMES[m.to]}.`);
+    startMove(m.from, m.to, afterStep, { auto: true });
+  }
+  function afterStep() {
+    updateButtons();
+    if (!planActive()) {
+      pause();
       checkWin();
       return;
     }
-    $('[data-stack]').innerHTML = m.stack.map((call, i) => `<li style="--depth:${i}" class="${i === m.stack.length - 1 ? 'current' : ''}">${call}</li>`).join('');
-    setMsg(`Move disk <b>${m.disk}</b> from ${PEG_NAMES[m.from]} to ${PEG_NAMES[m.to]}.`);
-    startMove(m.from, m.to, nextAuto);
+    if (state.solving) playStep();
+  }
+
+  // Take back the newest move (the solver's or your own) by playing it in reverse.
+  // Quick clicks should not be lost: land the disk that is still flying, then act.
+  function finishMove() {
+    const a = state.anim;
+    if (!a) return;
+    state.solving = false;
+    a.mesh.position.copy(a.path.getPointAt(1));
+    state.anim = null;
+    a.after?.();
+  }
+
+  function stepBack() {
+    finishMove();
+    if (!state.done.length) return;
+    state.held = null;
+    highlight(null);
+    const last = state.done.pop();
+    if (last.auto && state.step > 0) state.step -= 1;
+    pause(); // after the step count changes, so the button reads "Continue" when the solution can carry on
+    startMove(last.to, last.from, afterStep, { undo: true }); // if Continue is pressed mid-flight, solving resumes when it lands
+    showCalls(last.auto && state.step > 0 ? state.plan[state.step - 1] : null);
+    setMsg(`Back: disk <b>${last.disk}</b> returns from ${PEG_NAMES[last.to]} to ${PEG_NAMES[last.from]}.${last.auto ? ` (Move ${state.step + 1} undone.)` : ''}`);
   }
 
   $('[data-n]').addEventListener('input', (e) => {
@@ -134,25 +192,32 @@ export function mountHanoi(root) {
   });
   $('[data-reset]').addEventListener('click', reset);
   $('[data-solve]').addEventListener('click', () => {
-    if (state.solving) { // pause
-      state.solving = false;
-      $('[data-solve]').textContent = '▶ Continue';
-      return;
-    }
-    if (!state.queue.length) {
-      reset();
-      state.queue = hanoiMoves(state.n);
-    }
+    if (state.solving) return pause();
+    if (!planActive()) newPlan();
     state.solving = true;
     $('[data-solve]').textContent = '❚❚ Pause';
-    if (!state.anim) nextAuto();
+    if (!state.anim) playStep();
+  });
+  $('[data-step-back]').addEventListener('click', stepBack);
+  $('[data-step-fwd]').addEventListener('click', () => {
+    finishMove();
+    if (!planActive()) newPlan();
+    pause();
+    playStep();
+    $('[data-solve]').textContent = '▶ Continue';
+  });
+  $('[data-replay]').addEventListener('click', () => {
+    newPlan();
+    state.solving = true;
+    $('[data-solve]').textContent = '❚❚ Pause';
+    playStep();
   });
 
   const stopInteract = interact(stage, {
     pick: () => pegs.map((p) => p.hit),
     cursor: 'pointer',
     onClick: (hit) => {
-      if (state.solving || state.anim || state.queue.length) return;
+      if (state.solving || state.anim) return;
       const peg = hit.object.userData.peg;
       if (state.held === null) {
         if (!state.pegs[peg].length) { setMsg(`Peg ${PEG_NAMES[peg]} is empty. Pick a peg with disks.`); return; }
@@ -166,13 +231,21 @@ export function mountHanoi(root) {
       highlight(null);
       if (from === peg) { setMsg('Put back. Click a peg to pick up its top disk.'); return; }
       const err = startMove(from, peg, checkWin);
-      setMsg(err ? `<span class="warn-text">Not allowed:</span> ${err}` : 'Nice. Keep going!');
+      if (!err && state.plan.length) {
+        // A move by hand leaves the solver's script: from here on it is your game (Back still works).
+        state.plan = [];
+        state.step = 0;
+        showCalls(null);
+        pause();
+        updateButtons();
+      }
+      setMsg(err ? `<span class="warn-text">Not allowed:</span> ${err}` : 'Nice. Keep going! (◀ Back takes a move back.)');
     },
   });
 
   stage.onFrame((dt) => {
     const a = state.anim;
-    if (!a || (!state.solving && state.queue.length)) return;
+    if (!a) return;
     a.u = Math.min(1, a.u + (dt * state.speed * 4) / a.path.getLength());
     const e = a.u < 0.5 ? 2 * a.u * a.u : 1 - (-2 * a.u + 2) ** 2 / 2; // ease in-out
     a.mesh.position.copy(a.path.getPointAt(e));
