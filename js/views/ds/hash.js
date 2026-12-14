@@ -1,7 +1,7 @@
 // Tab: hash tables. Buckets lie in a row; with chaining, collisions stack up as towers, and with open
 // addressing the probe sequence arcs across the slots, so clustering is visible.
 import * as hash from '../../ds/hash.js';
-import { readInt, randomInts, stat } from './common.js';
+import { readInts, randomInts, stat, many, manyHint } from './common.js';
 
 const X_GAP = 1.1;
 const HOVER_Y = 2.4;
@@ -30,7 +30,7 @@ export const hashTab = {
         </label>
       </div>
       <div class="op-inputs">
-        <label>Key <input type="number" data-key value="27" min="0" max="99"></label>
+        <label>Keys <input type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 5, 12, 8" data-key value="27"></label>
       </div>
       <div class="op-group">
         <button class="btn small" data-op="insert">Insert</button>
@@ -58,6 +58,24 @@ export const hashTab = {
       play([{ table: hash.snapshot(table), highlight: {}, probes: [], incoming: null, message }]);
     }
 
+    // Keep the two menus in step with the table (after a rehash or an undo). Option text: a size is a plain number.
+    function showSize() {
+      const menu = $('[data-size]');
+      if (![...menu.options].some((o) => o.textContent === String(table.size))) menu.insertAdjacentHTML('beforeend', `<option>${table.size}</option>`);
+      menu.value = String(table.size);
+      $('[data-mode]').value = table.mode;
+    }
+
+    ctx.history({
+      save: () => structuredClone(table),
+      load: (s) => {
+        table = structuredClone(s);
+        showSize();
+        renderStats();
+        return layout({ table: hash.snapshot(table), highlight: {}, probes: [], incoming: null });
+      },
+    });
+
     ctx.controls.querySelectorAll('[data-op]').forEach((btn) => btn.addEventListener('click', () => {
       const op = btn.dataset.op;
       if (op === 'clear') return reset('Empty table.');
@@ -65,18 +83,14 @@ export const hashTab = {
       if (op === 'pattern') return play(batch([10, 20, 30, 40, 50, 60]));
       if (op === 'rehash') {
         const frames = hash.rehash(table);
-        $('[data-size]').value = String(table.size);
-        if (!$('[data-size]').querySelector(`option[value="${table.size}"]`)) {
-          $('[data-size]').insertAdjacentHTML('beforeend', `<option value="${table.size}">${table.size}</option>`);
-          $('[data-size]').value = String(table.size);
-        }
+        showSize();
         return play(frames);
       }
-      const key = readInt($('[data-key]'));
-      if (key === null) return ctx.say('Enter a key from 0 to 99.');
-      if (op === 'insert') play(hash.insert(table, key));
-      else if (op === 'search') play(hash.search(table, key).frames);
-      else play(hash.remove(table, key));
+      const list = readInts($('[data-key]'));
+      if (!list) return ctx.say(manyHint());
+      if (op === 'insert') play(many('insert', list, (k) => hash.insert(table, k)));
+      else if (op === 'search') play(many('search', list, (k) => hash.search(table, k).frames));
+      else play(many('delete', list, (k) => hash.remove(table, k)));
     }));
     $('[data-mode]').addEventListener('change', () => reset(`${hash.MODES[$('[data-mode]').value]}: table cleared.`));
     $('[data-size]').addEventListener('change', () => reset(`Table size m = ${$('[data-size]').value}: table cleared.`));

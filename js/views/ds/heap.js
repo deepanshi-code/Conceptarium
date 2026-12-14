@@ -1,6 +1,6 @@
 // Tab: binary max-heap shown twice at once: as a tree (upright) and as the array that actually stores it (on the floor).
 import * as heap from '../../ds/heap.js';
-import { readInt, randomInts, stat } from './common.js';
+import { readInts, randomInts, stat, many, manyHint } from './common.js';
 
 const TREE_WIDTH = 17;
 const LEVEL_GAP = 1.5;
@@ -18,7 +18,7 @@ export const heapTab = {
 
     ctx.controls.innerHTML = `
       <div class="op-inputs">
-        <label>Value <input type="number" data-value value="50" min="0" max="99"></label>
+        <label>Values <input type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 5, 12, 8" data-value value="50"></label>
       </div>
       <div class="op-group">
         <button class="btn small" data-op="insert">Insert</button>
@@ -38,9 +38,9 @@ export const heapTab = {
       const op = btn.dataset.op;
       let frames;
       if (op === 'insert') {
-        const v = readInt($('[data-value]'));
-        if (v === null) return ctx.say('Enter a value from 0 to 99.');
-        frames = heap.insert(h, v);
+        const values = readInts($('[data-value]'));
+        if (!values) return ctx.say(manyHint());
+        frames = many('insert', values, (v) => heap.insert(h, v));
       } else if (op === 'extract') {
         frames = heap.extractMax(h);
       } else if (op === 'build') {
@@ -81,6 +81,14 @@ export const heapTab = {
         <p class="hint">parent(i) = ⌊(i−1)/2⌋ · left(i) = 2i+1 · right(i) = 2i+2. Insert and extract-max are O(log n), reading the max is O(1). Heaps power priority queues, Dijkstra’s algorithm and heapsort.</p>`);
     }
 
+    ctx.history({
+      save: () => structuredClone(h),
+      load: (s) => {
+        h = structuredClone(s);
+        renderStats();
+        return layout(h.items, {}, links());
+      },
+    });
     const startFrames = heap.build(h, [35, 80, 20, 65, 50, 10, 90]);
     ctx.run(toFrames([{ ...startFrames.at(-1), highlight: {}, message: 'A max-heap of 7 values. Try "Extract max" a few times: the values come out largest first, which is heapsort.' }]));
     renderStats();

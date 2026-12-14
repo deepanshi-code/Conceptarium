@@ -5,7 +5,7 @@ import {
   COLS, ROWS, ARRAY_CAPACITY, cellAddress, createMemory, seed, snapshot, arrayLength,
   listInsertAt, listDelete, listGet, arrayInsertAt, arrayDelete, arrayGet,
 } from '../../ds/memory.js';
-import { readInt, stat } from './common.js';
+import { readInt, readInts, stat, many, manyHint } from './common.js';
 
 const CELL_W = 1.35;
 const CELL_D = 1.8;
@@ -34,7 +34,7 @@ export const listTab = {
         <label><input type="radio" name="kind" value="circular"> Circular</label>
       </div>
       <div class="op-inputs">
-        <label>Value <input type="number" data-value value="42" min="0" max="99"></label>
+        <label>Values <input type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 5, 12, 8" data-value value="42"></label>
         <label>Index <input type="number" data-index value="1" min="0" max="11"></label>
       </div>
       <div class="op-group">
@@ -69,11 +69,27 @@ export const listTab = {
       'array-get': (v, i) => arrayGet(mem, i),
     };
     ctx.controls.querySelectorAll('[data-op]').forEach((btn) => btn.addEventListener('click', () => {
-      const value = readInt($('[data-value]'));
+      const op = btn.dataset.op;
       const index = readInt($('[data-index]'), 0, ARRAY_CAPACITY - 1);
-      if (value === null || index === null) return ctx.say('Enter a value from 0 to 99 and an index from 0 to 11.');
-      play(ops[btn.dataset.op](value, index));
+      if (index === null) return ctx.say('Enter an index from 0 to 11.');
+      // Gets and "delete at index" only need the index, so the Values box may hold anything.
+      if (op.endsWith('-get') || op === 'array-delete') return play(ops[op](null, index));
+      const values = readInts($('[data-value]'), 0, 99, ARRAY_CAPACITY);
+      if (!values) return ctx.say(manyHint(0, 99, ARRAY_CAPACITY));
+      // Several values go in one after another (index, index + 1, …), so they keep the order they were typed in.
+      let at = index;
+      play(many(op.endsWith('insert') ? 'insert' : 'delete', values, (v) => ops[op](v, op.endsWith('insert') ? at++ : index)));
     }));
+
+    ctx.history({
+      save: () => structuredClone(mem),
+      load: (s) => {
+        Object.assign(mem, structuredClone(s));
+        ctx.controls.querySelector(`input[name="kind"][value="${mem.kind}"]`).checked = true;
+        renderStats();
+        return layout(snapshot(mem), {});
+      },
+    });
     ctx.controls.querySelectorAll('input[name="kind"]').forEach((radio) => radio.addEventListener('change', () => {
       mem.kind = radio.value;
       ctx.redraw(layout(snapshot(mem), {}));

@@ -1,6 +1,6 @@
 // Tab: binary search tree with AVL balancing, optionally compared against a plain BST beside it.
 import * as avl from '../../ds/avl.js';
-import { readInt, randomInts, stat } from './common.js';
+import { readInts, randomInts, stat, many, manyHint } from './common.js';
 
 const X_GAP = 1.1;
 const Y_GAP = 1.5;
@@ -18,7 +18,7 @@ export const treeTab = {
 
     ctx.controls.innerHTML = `
       <div class="op-inputs">
-        <label>Key <input type="number" data-key value="25" min="0" max="99"></label>
+        <label>Keys <input type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 5, 12, 8" data-key value="25"></label>
       </div>
       <div class="op-group">
         <button class="btn small" data-op="insert">Insert</button>
@@ -71,9 +71,9 @@ export const treeTab = {
       } else if (op === 'random') {
         frames = batch(randomInts(8, 99, inorderKeys(tree.root)));
       } else {
-        const key = readInt($('[data-key]'));
-        if (key === null) return ctx.say('Enter a key from 0 to 99.');
-        frames = apply(op, key);
+        const keys = readInts($('[data-key]'));
+        if (!keys) return ctx.say(manyHint());
+        frames = many(op === 'remove' ? 'delete' : op, keys, (k) => apply(op, k));
       }
       ctx.run(toFrames(frames));
       renderStats();
@@ -101,6 +101,14 @@ export const treeTab = {
 
     tree = avl.createTree();
     plain = avl.createTree();
+    ctx.history({
+      save: () => structuredClone({ tree, plain }),
+      load: (s) => {
+        ({ tree, plain } = structuredClone(s));
+        renderStats();
+        return layout(avl.snapshot(tree.root), {}, compare() ? avl.snapshot(plain.root) : null);
+      },
+    });
     const start = batch([40, 20, 60, 10, 30]);
     ctx.run(toFrames([{ ...start.at(-1), highlight: {}, message:'A small balanced tree. Try inserting 5, then 3: watch the rotation.' }]));
     renderStats();

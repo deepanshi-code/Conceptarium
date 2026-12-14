@@ -1,6 +1,6 @@
 // Tab: B+ tree — wide nodes (disk pages), splits that grow the tree at the root, and a linked leaf level.
 import * as bp from '../../ds/bplus.js';
-import { readInt, randomInts, stat } from './common.js';
+import { readInt, readInts, randomInts, stat, many, manyHint } from './common.js';
 
 const SLOT_W = 0.62;
 const NODE_H = 0.62;
@@ -27,9 +27,9 @@ export const bplusTab = {
         </select>
       </label>
       <div class="op-inputs">
-        <label>Key <input type="number" data-key value="42" min="0" max="99"></label>
-        <label>From <input type="number" data-lo value="20" min="0" max="99"></label>
-        <label>To <input type="number" data-hi value="45" min="0" max="99"></label>
+        <label>Keys <input type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 5, 12, 8" data-key value="42"></label>
+        <label>From <input type="number" data-lo value="20" min="0" max="99" data-enter="range"></label>
+        <label>To <input type="number" data-hi value="45" min="0" max="99" data-enter="range"></label>
       </div>
       <div class="op-group">
         <button class="btn small" data-op="insert">Insert key</button>
@@ -49,9 +49,9 @@ export const bplusTab = {
       const op = btn.dataset.op;
       let frames;
       if (op === 'insert' || op === 'search') {
-        const key = readInt($('[data-key]'));
-        if (key === null) return ctx.say('Enter a key from 0 to 99.');
-        frames = op === 'insert' ? bp.insert(tree, key) : bp.search(tree, key).frames;
+        const keys = readInts($('[data-key]'));
+        if (!keys) return ctx.say(manyHint());
+        frames = many(op, keys, (k) => (op === 'insert' ? bp.insert(tree, k) : bp.search(tree, k).frames));
       } else if (op === 'range') {
         const lo = readInt($('[data-lo]'));
         const hi = readInt($('[data-hi]'));
@@ -67,6 +67,15 @@ export const bplusTab = {
       ctx.run(toFrames(frames));
       renderStats();
     }));
+    ctx.history({
+      save: () => structuredClone({ order, tree }),
+      load: (s) => {
+        ({ order, tree } = structuredClone(s));
+        $('[data-order]').value = String(order);
+        renderStats();
+        return layout(bp.snapshot(tree.root), order, {});
+      },
+    });
     $('[data-order]').addEventListener('change', (e) => {
       order = Number(e.target.value);
       tree = bp.createBPlus(order);
