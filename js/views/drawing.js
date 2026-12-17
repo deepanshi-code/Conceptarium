@@ -7,9 +7,16 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStage, makeLabel, clearGroup, setVisible } from '../stage.js';
 import { interact, screenDrag } from '../interact.js';
 import { html } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const D = 2.2; // half-size of the glass box
 const OBJECT_COLOR = 0xfb923c;
+// Stops for Back/Next: views traced on the closed box (projectors still shown), planes swinging, flat sheet.
+const STOPS = [
+  { t: 0, name: 'Box closed' },
+  { t: 0.5, name: 'Planes half open' },
+  { t: 1, name: 'Flat sheet' },
+];
 
 const SOLIDS = {
   lblock: { name: 'L-block', build: () => extrude([[-1.2, -1], [1.2, -1], [1.2, -0.3], [-0.3, -0.3], [-0.3, 1], [-1.2, 1]], 1.6) },
@@ -104,6 +111,7 @@ export function mountDrawing(root) {
         <button class="btn" data-play>▶ Unfold</button>
         <button class="btn secondary" data-fold>Fold back</button>
       </div>
+      ${stepperRow({ label: 'unfolding stage' })}
 
       <h3>Camera</h3>
       <div class="view-buttons">
@@ -138,7 +146,8 @@ export function mountDrawing(root) {
   const { scene, controls } = stage;
   controls.target.set(0.6, -0.4, 0);
 
-  const state = { solid: 'lblock', angle: 'first', t: 0, playing: 0, cam: null };
+  // playing: +1 unfolding, −1 folding, 0 still. seek: an unfold amount Back/Next are gliding to (or null).
+  const state = { solid: 'lblock', angle: 'first', t: 0, playing: 0, seek: null, cam: null };
   const world = new THREE.Group();
   scene.add(world);
   const raycaster = new THREE.Raycaster();
@@ -287,11 +296,13 @@ export function mountDrawing(root) {
       $('[data-cam-note]').textContent = 'Perspective 3D view. Drag to orbit around the glass box.';
     } else if (kind === 'sheet') {
       state.playing = 1;
+      state.seek = null;
       target = new THREE.Vector3(D, state.angle === 'first' ? -D : D, s.zV);
       pos = target.clone().add(new THREE.Vector3(0, 0, 11));
       $('[data-cam-note]').textContent = 'Looking straight at the unfolded sheet with no perspective: this is the drawing you would make in AutoCAD.';
     } else {
       state.playing = -1;
+      state.seek = null;
       target = new THREE.Vector3(0, 0, 0);
       const dir = state.angle === 'first' ? new THREE.Vector3(-1, 1, 1) : new THREE.Vector3(1, 1, 1);
       pos = dir.normalize().multiplyScalar(8);
@@ -319,11 +330,58 @@ export function mountDrawing(root) {
   }));
   $('[data-unfold]').addEventListener('input', (e) => {
     state.playing = 0;
+    state.seek = null;
     state.t = Number(e.target.value);
     applyUnfold();
   });
-  $('[data-play]').addEventListener('click', () => { state.playing = 1; });
-  $('[data-fold]').addEventListener('click', () => { state.playing = -1; });
+  $('[data-play]').addEventListener('click', () => {
+    state.seek = null;
+    if (state.playing === 1) {
+      state.playing = 0;
+      return;
+    }
+    if (state.t >= 1) {
+      state.t = 0; // unfold again from the closed box
+      applyUnfold();
+    }
+    state.playing = 1;
+  });
+  $('[data-fold]').addEventListener('click', () => { state.seek = null; state.playing = -1; });
+
+  // Back/Next glide to the previous/next stage and stop; quick clicks count from where the last one was heading.
+  const EPS = 1e-6;
+  const stopIndex = () => STOPS.findLastIndex((s) => s.t <= state.t + EPS);
+  const seekFrom = () => (state.playing ? state.t : state.seek ?? state.t);
+  bindStepper(root, {
+    back: () => {
+      const to = STOPS.findLast((s) => s.t < seekFrom() - EPS);
+      state.playing = 0;
+      if (to) state.seek = to.t;
+    },
+    next: () => {
+      const to = STOPS.find((s) => s.t > seekFrom() + EPS);
+      state.playing = 0;
+      if (to) state.seek = to.t;
+    },
+    replay: () => {
+      state.seek = null;
+      state.t = 0;
+      applyUnfold();
+      state.playing = 1;
+    },
+    status: () => {
+      const i = stopIndex();
+      const at = Math.abs(state.t - STOPS[i].t) < 1e-3;
+      return {
+        index: i,
+        total: STOPS.length,
+        canBack: state.t > EPS,
+        canNext: state.t < 1 - EPS,
+        text: at ? `${i + 1} of ${STOPS.length}: ${STOPS[i].name}` : `Unfolding: ${Math.round(state.t * 100)}%`,
+      };
+    },
+    stage,
+  });
   root.querySelectorAll('[data-show]').forEach((box) => box.addEventListener('change', applyToggles));
   root.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => moveCamera(b.dataset.cam)));
 
@@ -332,7 +390,15 @@ export function mountDrawing(root) {
       state.t = THREE.MathUtils.clamp(state.t + state.playing * dt / 1.6, 0, 1);
       if (state.t === 0 || state.t === 1) state.playing = 0;
       applyUnfold();
+    } else if (state.seek !== null) {
+      const d = state.seek - state.t;
+      const move = Math.max(dt / 1.6, Math.abs(d) * dt * 4);
+      state.t = Math.abs(d) <= move ? state.seek : state.t + Math.sign(d) * move;
+      if (state.t === state.seek) state.seek = null;
+      applyUnfold();
     }
+    const label = state.playing === 1 ? '❚❚ Pause' : state.t > 0 && state.t < 1 ? '▶ Continue' : '▶ Unfold';
+    if ($('[data-play]').textContent !== label) $('[data-play]').textContent = label;
     if (state.cam) {
       const c = state.cam;
       c.k = Math.min(1, c.k + dt / 0.9);
@@ -354,6 +420,7 @@ export function mountDrawing(root) {
     pick: () => state.grips,
     onDown: (hit, e) => {
       state.playing = 0;
+      state.seek = null;
       const t0 = state.t;
       const view = hit.object.userData.view;
       const sign = view === 'top' && state.angle === 'third' ? -1 : 1;

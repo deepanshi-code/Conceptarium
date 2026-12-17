@@ -5,6 +5,7 @@ import { createStage, makeLabel, clearGroup } from '../stage.js';
 import { SORTS, sortSteps } from '../algo/sort.js';
 import { interact } from '../interact.js';
 import { html } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const LANE_GAP = 1.9;
 const WIDTH = 9; // world width of a lane
@@ -29,6 +30,7 @@ export function mountSorting(root) {
         <button class="btn" data-play>▶ Race</button>
         <button class="btn secondary" data-shuffle>New bars</button>
       </div>
+      ${stepperRow({ label: 'tick' })}
 
       <h3>Scoreboard</h3>
       <table class="stats"><thead><tr><th></th><th>sort</th><th>steps</th><th>Big-O</th></tr></thead><tbody data-board></tbody></table>
@@ -91,6 +93,7 @@ export function mountSorting(root) {
     });
     state.lanes.forEach((lane) => place(lane, true));
     renderBoard();
+    setPlaying(false); // new bars always start paused
   }
 
   // Put every bar of a lane where the current step says it is (instant, or as a target the frame loop eases to).
@@ -106,7 +109,8 @@ export function mountSorting(root) {
       mesh.material.emissive.setHex(s.hl.includes(i) ? c : 0x000000);
       mesh.material.emissiveIntensity = 0.35;
     });
-    if (finished && lane.finishedAt === null) lane.finishedAt = lane.run.steps.length - 1;
+    // Derived from the tick (not latched), so stepping back un-finishes a lane.
+    lane.finishedAt = finished ? lane.run.steps.length - 1 : null;
   }
 
   function renderBoard() {
@@ -120,9 +124,20 @@ export function mountSorting(root) {
           : `<b>${SORTS[ranked[0].name].name}</b> won. Try 40 bars: the gap between O(n²) and O(n log n) grows fast.`;
   }
 
+  const lastTick = () => Math.max(...state.lanes.map((l) => l.run.steps.length)) - 1;
+  const raceOver = () => state.lanes.every((l) => l.finishedAt !== null);
+
   function setPlaying(on) {
     state.playing = on;
-    $('[data-play]').textContent = on ? '❚❚ Pause' : '▶ Race';
+    state.clock = 0;
+    $('[data-play]').textContent = on ? '❚❚ Pause' : state.tick > 0 && !raceOver() ? '▶ Continue' : '▶ Race';
+  }
+
+  // Every lane shows the frame for the given tick (a lane that has finished stays on its last frame).
+  function showTick(t) {
+    state.tick = Math.max(0, Math.min(lastTick(), t));
+    state.lanes.forEach((lane) => place(lane));
+    renderBoard();
   }
 
   root.querySelectorAll('input[name=order]').forEach((r) => r.addEventListener('change', () => {
@@ -141,7 +156,7 @@ export function mountSorting(root) {
     $('[data-speed-out]').textContent = `${state.speed}/s`;
   });
   $('[data-play]').addEventListener('click', () => {
-    if (state.lanes.every((l) => l.finishedAt !== null)) build();
+    if (raceOver()) build();
     setPlaying(!state.playing);
   });
   $('[data-shuffle]').addEventListener('click', () => { setPlaying(false); build(); });
@@ -150,15 +165,23 @@ export function mountSorting(root) {
   const stopInteract = interact(stage, {
     pick: () => lanesGroup.children.filter((o) => o.isMesh),
     cursor: 'pointer',
-    onClick: () => { setPlaying(false); advance(); },
+    onClick: () => { advance(); setPlaying(false); },
   });
 
   function advance() {
-    state.tick += 1;
-    state.lanes.forEach((lane) => place(lane));
-    renderBoard();
-    if (state.lanes.every((l) => l.finishedAt !== null)) setPlaying(false);
+    if (raceOver()) return setPlaying(false);
+    showTick(state.tick + 1);
+    if (raceOver()) setPlaying(false);
   }
+
+  // Back/Next move every lane one tick together; Replay runs the same bars again from the start.
+  bindStepper(root, {
+    back: () => { showTick(state.tick - 1); setPlaying(false); },
+    next: () => { advance(); setPlaying(false); },
+    replay: () => { showTick(0); setPlaying(true); },
+    status: () => ({ index: state.tick, total: lastTick() + 1 }),
+    stage,
+  });
 
   stage.onFrame((dt) => {
     if (state.playing) {

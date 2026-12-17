@@ -4,6 +4,7 @@ import { createStage, makeLabel, setArrow, COLORS } from '../stage.js';
 import { SURFACES, OPTIMIZERS, DOMAIN, createOptimizer, step } from '../optim.js';
 import { html } from '../ui.js';
 import { sci } from '../format.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const LIFT = 0.15;        // gap between the floor contour map and the surface's lowest point
 const GRID = 100;         // surface resolution (cells per side)
@@ -50,9 +51,9 @@ export function mountDescent(root) {
 
       <div class="btn-row">
         <button class="btn" data-play>▶ Play</button>
-        <button class="btn secondary" data-step>Step</button>
         <button class="btn secondary" data-reset>Reset</button>
       </div>
+      ${stepperRow({ label: 'iteration' })}
       <p class="hint"><strong>Click on the surface</strong> to choose a new starting point. Start: <span data-start></span></p>
 
       <h3>Progress</h3>
@@ -83,6 +84,8 @@ export function mountDescent(root) {
     start: [...SURFACES.bowl.start],
     playing: false,
     clock: 0,
+    // One entry per iteration taken: every optimizer's state and trail lengths just before it, so Back can undo it.
+    history: [],
   };
 
   // --- Static scene -------------------------------------------------------
@@ -129,7 +132,6 @@ export function mountDescent(root) {
   });
   root.querySelectorAll('[data-opt]').forEach((box) => box.addEventListener('change', reset));
   $('[data-play]').addEventListener('click', () => setPlaying(!state.playing));
-  $('[data-step]').addEventListener('click', () => { setPlaying(false); advance(); });
   $('[data-reset]').addEventListener('click', reset);
 
   // A click (not a drag to orbit) on the surface or floor picks a new start.
@@ -234,16 +236,21 @@ export function mountDescent(root) {
       r.floorTrail.clear();
       if (enabled) record(r);
     }
+    state.history = [];
     $('[data-start]').textContent = `(${state.start.map((v) => v.toFixed(2)).join(', ')})`;
     renderStats();
   }
 
+  const liveRunners = () => activeRunners().filter((r) => r.opt.status === 'running');
+  const canAdvance = () => liveRunners().length > 0 && liveRunners()[0].opt.t < MAX_STEPS;
+
   function advance() {
-    const live = activeRunners().filter((r) => r.opt.status === 'running');
-    if (!live.length || live[0].opt.t >= MAX_STEPS) {
+    const live = liveRunners();
+    if (!canAdvance()) {
       setPlaying(false);
       return;
     }
+    state.history.push(runners.map((r) => ({ opt: r.opt && structuredClone(r.opt), trail: r.trail.count, floor: r.floorTrail.count })));
     for (const r of live) {
       step(r.opt, surface().grad, state.lr);
       record(r);
@@ -251,22 +258,44 @@ export function mountDescent(root) {
     renderStats();
   }
 
+  // Undo the newest iteration: restore every optimizer (position, velocity, Adam moments, step count) and cut the trails.
+  function stepBack() {
+    const snap = state.history.pop();
+    if (!snap) return;
+    runners.forEach((r, k) => {
+      if (!r.opt || !snap[k].opt) return;
+      r.opt = snap[k].opt;
+      r.trail.trim(snap[k].trail);
+      r.floorTrail.trim(snap[k].floor);
+      place(r);
+    });
+    renderStats();
+  }
+
   // Move the ball, extend both trails and point the −∇f arrow.
   function record(r) {
+    if (!place(r)) return;
+    const [x, z] = r.opt.p;
+    const y = heightAt(x, z);
+    r.trail.push(x, y + 0.02, z);
+    r.floorTrail.push(x, 0.012, z);
+  }
+
+  // Put the ball and its −∇f arrow at the optimizer's current point (hidden once it has diverged).
+  function place(r) {
     const [x, z] = r.opt.p;
     const ok = r.opt.status !== 'diverged';
     r.ball.visible = ok;
     r.arrow.visible = ok;
-    if (!ok) return;
+    if (!ok) return false;
     const y = heightAt(x, z);
     r.ball.position.set(x, y, z);
-    r.trail.push(x, y + 0.02, z);
-    r.floorTrail.push(x, 0.012, z);
     const [gx, gz] = surface().grad(x, z);
     const g = new THREE.Vector3(-gx, 0, -gz);
     const len = g.length();
     r.arrow.position.set(x, y + 0.02, z);
     setArrow(r.arrow, len > 1e-6 ? g.setLength(Math.min(1.2, 0.25 + len)) : g);
+    return true;
   }
 
   function setPlaying(on) {
@@ -294,6 +323,19 @@ export function mountDescent(root) {
       return `<tr><td>${swatch}${OPTIMIZERS[r.kind].name.split(' (')[0]}</td><td>${r.opt.t}</td><td>${loss}</td><td class="${r.opt.status}">${status}</td></tr>`;
     }).join('');
   }
+
+  // Back undoes one iteration, Next takes one, Replay starts again from the same point and plays.
+  bindStepper(root, {
+    back: () => { setPlaying(false); stepBack(); },
+    next: () => { setPlaying(false); advance(); },
+    replay: () => { reset(); setPlaying(true); }, // same start, lr and optimizers, from the first step
+    status: () => {
+      const n = state.history.length;
+      return { index: n - 1, total: 0, canBack: n > 0, canNext: canAdvance(), text: n ? `Iteration ${n}` : 'At the start' };
+    },
+    stage,
+    allowStart: true,
+  });
 
   loadSurface('bowl');
   return () => stage.dispose();
@@ -325,6 +367,12 @@ function makeTrail(color, opacity) {
       count = 0;
       geom.setDrawRange(0, 0);
     },
+    // Keep only the first n points (stepping back); the points after them are simply not drawn.
+    trim(n) {
+      count = Math.min(count, n);
+      geom.setDrawRange(0, count);
+    },
+    get count() { return count; },
   };
 }
 

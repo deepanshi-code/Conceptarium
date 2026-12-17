@@ -4,6 +4,10 @@ import { createStage, setArrow, makeLabel, COLORS } from '../stage.js';
 import { det3, eigen3, lerpFromIdentity, mulVec3 } from '../linalg.js';
 import { matrixInputs, formatNumber, html } from '../ui.js';
 import { interact, rayOnPlane, cameraPlane } from '../interact.js';
+import { stepperRow, bindStepper } from '../stepper.js';
+
+// Where Back/Next stop on the way from I (t = 0) to A (t = 1).
+const STOPS = [0, 0.25, 0.5, 0.75, 1];
 
 const c60 = 0.5;
 const s60 = Math.sqrt(3) / 2;
@@ -68,6 +72,7 @@ export function mountEigen(root) {
         <input type="range" min="0" max="1" step="0.01" value="1" data-t aria-label="Transform progress t">
         <button class="btn" data-play>▶ Play I → A</button>
       </div>
+      ${stepperRow({ label: 'stop' })}
 
       <div class="notice" data-notice></div>
 
@@ -101,7 +106,8 @@ export function mountEigen(root) {
 
   const stage = createStage(root.querySelector('[data-viewport]'));
   const { scene } = stage;
-  const state = { matrix: PRESETS.stretch.matrix.map((r) => [...r]), t: 1, playing: false };
+  // seek: a t that Back/Next are gliding to (null when not seeking).
+  const state = { matrix: PRESETS.stretch.matrix.map((r) => [...r]), t: 1, playing: false, seek: null };
 
   // --- Scene objects -------------------------------------------------------
   const lattice = buildLattice();
@@ -149,10 +155,16 @@ export function mountEigen(root) {
   $('[data-preset]').addEventListener('change', (e) => applyPreset(e.target.value));
   $('[data-t]').addEventListener('input', (e) => {
     state.playing = false;
+    state.seek = null;
     setT(Number(e.target.value));
   });
   $('[data-play]').addEventListener('click', () => {
-    state.t = 0;
+    if (state.playing) {
+      state.playing = false;
+      return;
+    }
+    if (state.t >= 1) setT(0);
+    state.seek = null;
     state.playing = true;
   });
   root.querySelectorAll('[data-show]').forEach((box) => {
@@ -162,11 +174,57 @@ export function mountEigen(root) {
     });
   });
 
+  // Back/Next glide to the previous/next quarter of the way and stop; repeated clicks count from where the
+  // last click was heading, so two quick clicks move two stops.
+  const EPS = 1e-6;
+  const stopIndex = () => STOPS.findLastIndex((s) => s <= state.t + EPS);
+  bindStepper(root, {
+    back: () => {
+      const from = state.playing ? state.t : state.seek ?? state.t;
+      const to = STOPS.findLast((s) => s < from - EPS);
+      state.playing = false;
+      if (to !== undefined) state.seek = to;
+    },
+    next: () => {
+      const from = state.playing ? state.t : state.seek ?? state.t;
+      const to = STOPS.find((s) => s > from + EPS);
+      state.playing = false;
+      if (to !== undefined) state.seek = to;
+    },
+    replay: () => {
+      state.seek = null;
+      setT(0);
+      state.playing = true;
+    },
+    status: () => {
+      const i = stopIndex();
+      const at = Math.abs(state.t - STOPS[i]) < 1e-3;
+      return {
+        index: i,
+        total: STOPS.length,
+        canBack: state.t > EPS,
+        canNext: state.t < 1 - EPS,
+        text: at ? `Stop ${i + 1} of ${STOPS.length} (t = ${STOPS[i].toFixed(2)})` : `Between t = ${STOPS[i].toFixed(2)} and ${STOPS[i + 1].toFixed(2)}`,
+      };
+    },
+    stage,
+  });
+
   stage.onFrame((dt) => {
-    if (!state.playing) return;
-    const next = Math.min(1, state.t + dt / 2.5);
-    if (next >= 1) state.playing = false;
-    setT(next);
+    if (state.playing) {
+      const next = Math.min(1, state.t + dt / 2.5);
+      if (next >= 1) state.playing = false;
+      setT(next);
+    } else if (state.seek !== null) {
+      const d = state.seek - state.t;
+      const move = Math.max(dt / 1.2, Math.abs(d) * dt * 4); // a quarter in about 0.3 s, faster if far behind
+      if (Math.abs(d) <= move) {
+        setT(state.seek);
+        state.seek = null;
+      } else setT(state.t + Math.sign(d) * move);
+    }
+    const label = state.playing ? '❚❚ Pause' : state.t > 0 && state.t < 1 ? '▶ Continue' : '▶ Play I → A';
+    if ($('[data-play]').textContent !== label) $('[data-play]').textContent = label;
   });
 
   function applyPreset(key) {
@@ -177,6 +235,7 @@ export function mountEigen(root) {
     $('[data-notice]').textContent = preset.notice;
     rebuildEigen();
     state.t = 0;
+    state.seek = null;
     state.playing = true;
   }
 
@@ -279,6 +338,7 @@ export function mountEigen(root) {
     onDown: (hit) => {
       const col = tipHandles.indexOf(hit.object);
       state.playing = false;
+      state.seek = null;
       if (state.t < 1) setT(1);
       const plane = cameraPlane(stage.camera, hit.object.getWorldPosition(new THREE.Vector3()));
       $('[data-preset]').value = '';

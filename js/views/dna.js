@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage, makeLabel, clearGroup, setVisible } from '../stage.js';
 import { AMINO, clean, complement, transcribe, translate, mutationEffect } from '../bio/dna.js';
 import { html } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const BASE_COLOR = { A: 0xef4444, T: 0xfacc15, U: 0xfb923c, G: 0x22c55e, C: 0x3b82f6 };
 const RISE = 0.42; // world units per base pair along the axis
@@ -32,6 +33,7 @@ export function mountDna(root) {
       <div class="btn-row">
         <button class="btn" data-play>▶ Make the protein</button>
       </div>
+      ${stepperRow({ label: 'step' })}
 
       <h3>Strands</h3>
       <div class="seq-box" data-strands></div>
@@ -50,7 +52,9 @@ export function mountDna(root) {
   const ribosome = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 16), new THREE.MeshStandardMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.55 }));
   ribosome.scale.set(1.2, 0.9, 0.9);
   stage.scene.add(ribosome);
-  const state = { seq: clean(PRESETS.demo), stage: 0, clock: 0, rnaShown: 0, aaShown: 0, rnaCells: [], aaBeads: [], codons: [], start: -1, prevSeq: null };
+  // Steps: 0 = transcription finished (whole mRNA), then one step per codon the ribosome reads. i = −1 before that,
+  // including while the mRNA is still being built base by base (rnaShown counts those bases).
+  const state = { seq: clean(PRESETS.demo), i: -1, playing: false, clock: 0, rnaShown: 0, rnaCells: [], aaBeads: [], codons: [], start: -1, prevSeq: null };
 
   const xOf = (i, n) => (i - (n - 1) / 2) * RISE;
 
@@ -139,16 +143,56 @@ export function mountDna(root) {
   function rebuild(message) {
     state.seq = clean($('[data-seq]').value).slice(0, 72);
     $('[data-seq]').value = state.seq;
-    state.stage = 0;
     buildHelix();
     buildRnaAndProtein();
+    Object.assign(state, { i: -1, playing: false, rnaShown: 0 });
     renderPanel();
     const span = state.seq.length * RISE;
     stage.camera.position.set(0, 0.5, Math.max(9, span * 0.95 + 3));
     stage.controls.target.set(0, 0, 0);
     stage.saveHome();
-    $('[data-msg]').innerHTML = message ?? 'Press <b>Make the protein</b> to watch transcription, then translation.';
-    $('[data-play]').textContent = '▶ Make the protein';
+    $('[data-msg]').innerHTML = message ?? START_MSG;
+    $('[data-play]').textContent = playLabel();
+  }
+
+  const START_MSG = 'Press <b>Make the protein</b> to watch transcription, then translation.';
+  const total = () => 1 + state.codons.length;
+  const atEnd = () => state.i >= total() - 1;
+  const playLabel = () => (state.playing ? '❚❚ Pause' : atEnd() ? '↺ Again' : state.i >= 0 || state.rnaShown > 0 ? '▶ Continue' : '▶ Make the protein');
+
+  function stepMessage(i) {
+    if (i === 0) {
+      return state.start < 0
+        ? '<b>Transcription</b> done, but there is no AUG start codon, so the ribosome never starts.'
+        : '<b>Transcription</b> done: RNA polymerase read the template strand and built this mRNA, with U in place of T. Next, <b>translation</b>: the ribosome starts at AUG and adds one amino acid per codon.';
+    }
+    const { codon, aa } = state.codons[i - 1];
+    const K = state.codons.length;
+    if (aa === '*') return `Reached a <b>stop codon</b> (${codon}). The ribosome lets go: a chain of ${K - 1} amino acids is ready to fold.`;
+    const read = `<b>Translation:</b> codon ${i} of ${K}, <b>${codon}</b>, adds <b>${AMINO[aa]}</b>.`;
+    return i === K ? `${read} The mRNA ran out before a stop codon.` : read;
+  }
+
+  // Show step i exactly as playing would have left it, so Back fully restores an earlier step.
+  function showStep(i) {
+    state.i = i;
+    state.rnaShown = i >= 0 ? state.rnaCells.length : 0;
+    state.rnaCells.forEach((c) => setVisible(c, i >= 0));
+    state.aaBeads.forEach((b, k) => setVisible(b, k < i));
+    ribosome.visible = i >= 1;
+    if (i >= 1) ribosome.position.set(xOf(state.start + (i - 1) * 3 + 1, state.seq.length), -0.6, 0);
+    $('[data-msg]').innerHTML = i < 0 ? START_MSG : stepMessage(i);
+  }
+  function pause() {
+    state.playing = false;
+    $('[data-play]').textContent = playLabel();
+  }
+  function play() {
+    if (atEnd()) showStep(-1);
+    if (state.i < 0 && state.rnaShown === 0) $('[data-msg]').innerHTML = '<b>Transcription:</b> RNA polymerase reads the template strand and builds mRNA, with U in place of T.';
+    state.playing = true;
+    state.clock = 0;
+    $('[data-play]').textContent = playLabel();
   }
 
   root.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
@@ -173,42 +217,35 @@ export function mountDna(root) {
     }[effect];
     rebuild(`Base ${i + 1} changed ${before[i]} → ${after[i]}. That is ${what}`);
   });
-  $('[data-play]').addEventListener('click', () => {
-    buildRnaAndProtein();
-    state.stage = 1;
-    state.rnaShown = 0;
-    state.aaShown = 0;
-    state.clock = 0;
-    $('[data-play]').textContent = '↺ Again';
-    $('[data-msg]').innerHTML = '<b>Transcription:</b> RNA polymerase reads the template strand and builds mRNA, with U in place of T.';
+  $('[data-play]').addEventListener('click', () => (state.playing ? pause() : play()));
+  bindStepper(root, {
+    // Back from part-way through transcription returns to the start.
+    back: () => { showStep(state.i < 0 ? -1 : state.i - 1); pause(); },
+    next: () => { if (!atEnd()) showStep(state.i + 1); pause(); },
+    replay: () => { showStep(-1); play(); },
+    status: () => ({ index: state.i, total: total(), canBack: state.i >= 0 || state.rnaShown > 0 }),
+    stage,
+    allowStart: true,
   });
 
   stage.onFrame((dt) => {
     helix.rotation.x += dt * 0.25;
-    if (state.stage === 0) return;
+    if (!state.playing) return;
     state.clock -= dt;
     if (state.clock > 0) return;
-    if (state.stage === 1) {
-      if (state.rnaShown < state.rnaCells.length) {
-        setVisible(state.rnaCells[state.rnaShown++], true);
-        state.clock = 0.08;
-      } else {
-        state.stage = 2;
+    if (state.i < 0 && state.rnaShown < state.rnaCells.length) {
+      // Transcription: the mRNA grows one base at a time.
+      setVisible(state.rnaCells[state.rnaShown++], true);
+      state.clock = 0.08;
+      if (state.rnaShown === state.rnaCells.length) {
+        showStep(0);
         state.clock = 0.6;
-        $('[data-msg]').innerHTML = state.start < 0 ? 'There is no AUG start codon, so the ribosome never starts.' : '<b>Translation:</b> the ribosome starts at AUG and adds one amino acid per codon.';
       }
-    } else if (state.stage === 2 && state.start >= 0) {
-      if (state.aaShown < state.aaBeads.length) {
-        const k = state.aaShown++;
-        ribosome.visible = true;
-        ribosome.position.set(xOf(state.start + k * 3 + 1, state.seq.length), -0.6, 0);
-        setVisible(state.aaBeads[k], true);
-        state.clock = 0.7;
-      } else {
-        state.stage = 3;
-        const last = state.codons.at(-1);
-        $('[data-msg]').innerHTML = last?.aa === '*' ? `Reached a <b>stop codon</b> (${last.codon}). The ribosome lets go: a chain of ${state.codons.length - 1} amino acids is ready to fold.` : 'The mRNA ran out before a stop codon.';
-      }
+    } else if (!atEnd()) {
+      showStep(state.i + 1);
+      state.clock = 0.7;
+    } else {
+      pause();
     }
   });
 

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage } from '../stage.js';
 import { STAGES, stageAt, counts } from '../bio/cellcycle.js';
 import { html } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const CHROMOSOMES = [
   { color: 0xa78bfa, len: 1.1, y: 0.9, z: 0.3, start: [-0.4, 0.4, 0.2] },
@@ -23,6 +24,7 @@ export function mountMitosis(root) {
       <div class="tabs" data-stages>${STAGES.map((s, i) => `<button data-stage="${i}">${s.name}</button>`).join('')}</div>
       <label class="slider-row wide"><span>Timeline</span><input type="range" min="0" max="5.99" step="0.01" value="0" data-t><output data-t-out></output></label>
       <div class="btn-row"><button class="btn" data-play>▶ Play</button></div>
+      ${stepperRow({ label: 'phase' })}
 
       <div class="notice" data-msg></div>
       <div class="readout" data-counts></div>
@@ -132,32 +134,59 @@ export function mountMitosis(root) {
     $('[data-counts]').innerHTML = [row('Cells', cnt.cells), row(cnt.cells > 1 ? 'Chromosomes in each cell' : 'Chromosomes', cnt.chromosomes), row('DNA copies (chromatids)', cnt.chromatids)].join('');
   }
 
+  const END = 5.99;
+  // Play reads "Continue" when paused part-way, so it is clear it carries on rather than starting over.
+  const playLabel = () => (state.playing ? '❚❚ Pause' : state.t >= END - 0.01 ? '↺ Replay' : state.t > 0 ? '▶ Continue' : '▶ Play');
+  // Back, Next and the phase tabs all jump to a time and pause there.
+  function jump(t) {
+    state.t = t;
+    state.playing = false;
+    $('[data-t]').value = t;
+    $('[data-play]').textContent = playLabel();
+    draw();
+  }
+  // Each phase is one step and starts at t = its index. Like a media player, Back first returns to the start of
+  // the current phase if we are well into it, and to the previous phase from (near) its start.
+  const SHOW = 0.6; // matches the phase tabs
+  const phase = () => Math.min(STAGES.length - 1, Math.floor(state.t));
+
   $('[data-t]').addEventListener('input', (e) => {
     state.t = Number(e.target.value);
     state.playing = false;
-    $('[data-play]').textContent = '▶ Play';
+    $('[data-play]').textContent = playLabel();
     draw();
   });
   $('[data-stages]').addEventListener('click', (e) => {
     const b = e.target.closest('[data-stage]');
     if (!b) return;
-    state.t = Number(b.dataset.stage) + 0.6;
-    $('[data-t]').value = state.t;
-    draw();
+    jump(Number(b.dataset.stage) + 0.6);
   });
   $('[data-play]').addEventListener('click', () => {
-    if (state.t >= 5.98) state.t = 0;
+    if (state.t >= END - 0.01) state.t = 0;
     state.playing = !state.playing;
-    $('[data-play]').textContent = state.playing ? '❚❚ Pause' : '▶ Play';
+    $('[data-play]').textContent = playLabel();
+  });
+  bindStepper(root, {
+    // Steps land where the phase tabs do (0.6 into a phase), a pose that shows the phase clearly; at a phase's very
+    // start the counts would already show the next state while the cell still looks like the last one.
+    back: () => jump(phase() > 0 ? phase() - 1 + SHOW : 0),
+    next: () => jump(Math.min(STAGES.length - 1, phase() + 1) + SHOW),
+    replay: () => {
+      jump(0);
+      state.playing = true;
+      $('[data-play]').textContent = playLabel();
+    },
+    status: () => ({ index: phase(), total: STAGES.length, canBack: state.t > 0, canNext: phase() < STAGES.length - 1 || state.t < phase() + SHOW, text: `Phase ${phase() + 1} of ${STAGES.length}: ${STAGES[phase()].name}` }),
+    stage,
   });
 
   stage.onFrame((dt) => {
     if (!state.playing) return;
-    state.t = Math.min(5.99, state.t + dt * 0.35);
+    state.t = Math.min(END, state.t + dt * 0.35);
     $('[data-t]').value = state.t;
-    if (state.t >= 5.99) {
+    if (state.t >= END) {
       state.playing = false;
-      $('[data-play]').textContent = '↺ Replay';
+      $('[data-play]').textContent = playLabel();
     }
     draw();
   });

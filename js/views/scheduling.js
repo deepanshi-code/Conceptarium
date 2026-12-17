@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage, makeLabel, clearGroup } from '../stage.js';
 import { ALGOS, schedule } from '../os/schedule.js';
 import { html, formatNumber } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const LENGTH = 11; // world length of the time axis
 const LANE = 0.9;
@@ -33,7 +34,8 @@ export function mountScheduling(root) {
         <button class="btn small secondary" data-preset="random">Random</button>
       </div>
       <table class="stats proc-table"><thead><tr><th scope="col">id</th><th scope="col">arrives</th><th scope="col">burst</th><th scope="col">priority</th></tr></thead><tbody data-procs></tbody></table>
-      <div class="btn-row"><button class="btn" data-replay>▶ Replay</button></div>
+      <div class="btn-row"><button class="btn" data-play>❚❚ Pause</button></div>
+      ${stepperRow({ label: 'time unit' })}
 
       <h3>Which scheduler wins?</h3>
       <table class="stats"><thead><tr><th scope="col">scheduler</th><th scope="col">avg wait</th><th scope="col">avg turnaround</th></tr></thead><tbody data-compare></tbody></table>
@@ -46,7 +48,8 @@ export function mountScheduling(root) {
   stage.controls.target.set(0, 0, 0.6);
   const chart = new THREE.Group();
   stage.scene.add(chart);
-  const state = { algo: 'fcfs', q: 2, procs: fromPreset(PRESETS.convoy), time: 0, result: null, blocks: [] };
+  // time: the clock drawn now; goal: the whole time unit Back/Next is easing towards (null while playing or idle).
+  const state = { algo: 'fcfs', q: 2, procs: fromPreset(PRESETS.convoy), time: 0, goal: null, playing: true, result: null, blocks: [] };
   const box = new THREE.BoxGeometry(1, 1, 1);
   box.translate(0.5, 0.5, 0); // anchor at the left end, on the floor, so scaling x grows it along time
 
@@ -64,6 +67,8 @@ export function mountScheduling(root) {
     const r = schedule(state.procs, state.algo, state.q);
     state.result = r;
     state.time = 0;
+    state.goal = null;
+    setPlaying(true);
     const sx = LENGTH / r.makespan;
     const x = (t) => -LENGTH / 2 + t * sx;
     const lanes = state.procs.length + 1;
@@ -165,12 +170,61 @@ export function mountScheduling(root) {
     state.procs[Number(input.dataset.i)][input.dataset.k] = v;
     build();
   });
-  $('[data-replay]').addEventListener('click', () => { state.time = 0; });
+  function setPlaying(on) {
+    state.playing = on;
+    if (on) state.goal = null;
+    // Judge by where Back/Next is gliding the clock to, not where it is this instant.
+    const t = state.goal ?? state.time;
+    const end = state.result && t >= state.result.makespan;
+    $('[data-play]').textContent = on ? '❚❚ Pause' : end ? '▶ Play again' : t > 0 ? '▶ Continue' : '▶ Play';
+  }
+  $('[data-play]').addEventListener('click', () => {
+    if (state.playing) return setPlaying(false);
+    if (state.time >= state.result.makespan) state.time = 0;
+    setPlaying(true);
+  });
+
+  // One step = one time unit. Back/Next ease the clock to the previous/next whole unit, so blocks shrink or grow.
+  const now = () => state.goal ?? state.time;
+  function goTo(t) {
+    state.goal = Math.max(0, Math.min(state.result.makespan, t));
+    setPlaying(false);
+  }
+  // Who held the CPU during the unit that ends at t.
+  const runnerAt = (t) => state.result.slices.find((sl) => sl.start < t && sl.end >= t)?.id ?? null;
+  bindStepper(root, {
+    back: () => goTo(Math.ceil(now() - 1e-6) - 1),
+    next: () => goTo(Math.floor(now() + 1e-6) + 1),
+    replay: () => { state.time = 0; setPlaying(true); },
+    status: () => {
+      if (!state.result) return { index: -1, total: 0 }; // bound before the first build
+      const M = state.result.makespan;
+      const t = state.playing ? Math.floor(state.time) : Math.round(now());
+      const who = t > 0 ? runnerAt(t) : null;
+      return {
+        index: t - 1,
+        total: M,
+        canBack: now() > 1e-6,
+        canNext: now() < M - 1e-6,
+        text: t > 0 ? `t = ${t} of ${M}: ${who ? `${who} ran` : 'CPU idle'}` : `${M} time units`,
+      };
+    },
+    stage,
+  });
 
   // Play the schedule: blocks grow as the clock passes them.
   stage.onFrame((dt) => {
     const r = state.result;
-    state.time = Math.min(r.makespan, state.time + dt * Math.max(2, r.makespan / 6));
+    const rate = Math.max(2, r.makespan / 6);
+    if (state.playing) {
+      state.time = Math.min(r.makespan, state.time + dt * rate);
+      if (state.time >= r.makespan) setPlaying(false);
+    } else if (state.goal !== null) {
+      const d = state.goal - state.time;
+      const move = dt * rate * 1.5;
+      state.time = Math.abs(d) <= move ? state.goal : state.time + Math.sign(d) * move;
+      if (state.time === state.goal) state.goal = null;
+    }
     for (const m of state.blocks) {
       const { start, end, sx } = m.userData;
       m.visible = state.time > start; // a zero-width box would render as a sliver with broken normals

@@ -5,9 +5,16 @@ import * as THREE from 'three';
 import { createStage, makeLabel, clearGroup } from '../stage.js';
 import { PAIRS, VALENCE, analyzeBond } from '../chem/bonding.js';
 import { html, formatNumber } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const ATOM_COLOR = { H: 0xe5e7eb, C: 0x6b7280, N: 0x3b82f6, O: 0xef4444, F: 0xa3e635, Na: 0xa78bfa, Mg: 0x22c55e, Cl: 0x16a34a, K: 0xc084fc };
 const SHELL = 1.1;
+// Stops for Back/Next along t (0 = separate atoms, 1 = bond formed).
+const STOPS = [
+  { t: 0, name: 'Separate atoms' },
+  { t: 0.5, name: 'Electrons on the move' },
+  { t: 1, name: 'Bond formed' },
+];
 
 export function mountBonding(root) {
   root.innerHTML = html`
@@ -18,6 +25,7 @@ export function mountBonding(root) {
 
       <div class="tabs four" data-pairs>${Object.entries(PAIRS).map(([k, p]) => `<button data-pair="${k}">${p.label}</button>`).join('')}</div>
       <div class="btn-row"><button class="btn" data-play>▶ Form the bond</button></div>
+      ${stepperRow({ label: 'stage' })}
 
       <div class="readout" data-out></div>
       <div class="en-scale" data-scale></div>
@@ -29,7 +37,8 @@ export function mountBonding(root) {
   const stage = createStage($('[data-viewport]'), { cameraPosition: [0, 1.5, 8], axes: false, grid: false });
   const group = new THREE.Group();
   stage.scene.add(group);
-  const state = { key: 'NaCl', t: 0, playing: false, electrons: [], atoms: [] };
+  // seek: a t that Back/Next are gliding to (null when not seeking).
+  const state = { key: 'NaCl', t: 0, playing: false, seek: null, electrons: [], atoms: [] };
 
   function atom(symbol, x) {
     const g = new THREE.Group();
@@ -94,6 +103,7 @@ export function mountBonding(root) {
     }
     state.t = 0;
     state.playing = false;
+    state.seek = null;
     $('[data-play]').textContent = '▶ Form the bond';
     root.querySelectorAll('[data-pair]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pair === state.key)));
     renderPanel(info);
@@ -142,6 +152,12 @@ export function mountBonding(root) {
         : info.type === 'polar covalent'
           ? `They share, but ${info.richer} pulls harder, so the shared electrons sit closer to it: ${info.richer} is slightly negative (δ−). A <b>polar covalent</b> bond.`
           : `Equal pull, so the electrons are shared evenly: a <b>non-polar covalent</b> bond${info.shared > 1 ? ` with ${info.shared} shared pairs` : ''}.`;
+    } else if (t > 0) {
+      // Mid-way, say what the moving electrons are doing, so a paused step still explains itself.
+      const s = info.shared;
+      $('[data-msg]').innerHTML = info.type === 'ionic' && info.transfer
+        ? `${info.b} pulls much harder (ΔEN ${formatNumber(info.delta, 2)}), so ${info.a}’s outer electron${info.transfer > 1 ? 's are' : ' is'} moving across to ${info.b}’s shell.`
+        : `Neither atom can take the other’s electrons, so each puts ${s} electron${s > 1 ? 's' : ''} into the space between them, to be shared as ${s > 1 ? `${s} pairs` : 'a pair'}.`;
     } else {
       $('[data-msg]').innerHTML = 'Yellow and cyan dots are each atom’s outer electrons. Press <b>Form the bond</b>.';
     }
@@ -154,19 +170,63 @@ export function mountBonding(root) {
     build();
   });
   $('[data-play]').addEventListener('click', () => {
+    if (state.playing) {
+      state.playing = false;
+      return;
+    }
     if (state.t >= 1) build();
+    state.seek = null;
     state.playing = true;
+  });
+
+  // Back/Next glide to the previous/next stage and stop; quick clicks count from where the last one was heading.
+  // apply() sets everything from t alone, so going back fully restores the earlier picture.
+  const EPS = 1e-6;
+  const seekFrom = () => (state.playing ? state.t : state.seek ?? state.t);
+  bindStepper(root, {
+    back: () => {
+      const to = STOPS.findLast((s) => s.t < seekFrom() - EPS);
+      state.playing = false;
+      if (to) state.seek = to.t;
+    },
+    next: () => {
+      const to = STOPS.find((s) => s.t > seekFrom() + EPS);
+      state.playing = false;
+      if (to) state.seek = to.t;
+    },
+    replay: () => {
+      build();
+      state.playing = true;
+    },
+    status: () => {
+      const i = STOPS.findLastIndex((s) => s.t <= state.t + EPS);
+      const at = Math.abs(state.t - STOPS[i].t) < 1e-3;
+      return {
+        index: i,
+        total: STOPS.length,
+        canBack: state.t > EPS,
+        canNext: state.t < 1 - EPS,
+        text: at ? `${i + 1} of ${STOPS.length}: ${STOPS[i].name}` : 'Bonding…',
+      };
+    },
+    stage,
   });
 
   stage.onFrame((dt) => {
     for (const a of state.atoms) a.g.children[1].rotation.z += dt * 0.3;
-    if (!state.playing) return;
-    state.t = Math.min(1, state.t + dt * 0.5);
-    apply(state.t);
-    if (state.t >= 1) {
-      state.playing = false;
-      $('[data-play]').textContent = '↺ Again';
+    if (state.playing) {
+      state.t = Math.min(1, state.t + dt * 0.5);
+      apply(state.t);
+      if (state.t >= 1) state.playing = false;
+    } else if (state.seek !== null) {
+      const d = state.seek - state.t;
+      const move = Math.max(dt / 0.8, Math.abs(d) * dt * 4);
+      state.t = Math.abs(d) <= move ? state.seek : state.t + Math.sign(d) * move;
+      if (state.t === state.seek) state.seek = null;
+      apply(state.t);
     }
+    const label = state.playing ? '❚❚ Pause' : state.t >= 1 ? '↺ Again' : state.t > 0 ? '▶ Continue' : '▶ Form the bond';
+    if ($('[data-play]').textContent !== label) $('[data-play]').textContent = label;
   });
 
   build();

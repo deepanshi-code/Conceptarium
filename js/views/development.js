@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage, makeLabel, clearGroup } from '../stage.js';
 import { html, formatNumber } from '../ui.js';
 import { interact, screenDrag } from '../interact.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const SOLIDS = {
   prism3: { name: 'Triangular prism', kind: 'prism', n: 3 },
@@ -36,6 +37,7 @@ export function mountDevelopment(root) {
         <button class="btn" data-play>▶ Unfold</button>
         <button class="btn secondary" data-fold>Fold up</button>
       </div>
+      ${stepperRow({ label: 'stage' })}
 
       <h3>Measurements</h3>
       <div class="formula" data-formula></div>
@@ -74,6 +76,20 @@ export function mountDevelopment(root) {
     stage.controls.target.copy(net.foldedCenter).lerp(net.flatCenter, state.t);
     $('[data-t]').value = state.t;
     $('[data-t-out]').textContent = `${Math.round(state.t * 100)}%`;
+    const label = playLabel();
+    if ($('[data-play]').textContent !== label) $('[data-play]').textContent = label;
+  }
+
+  // Every hinge opens together, so the steps are snapshots of the unfolding: folded, ¼, ½, ¾ open, flat pattern.
+  const STEPS = 4;
+  const EPS = 0.005;
+  const stepIndex = () => Math.floor(state.t * STEPS + EPS);
+  // "Continue" when stopped part-way, so it is clear Unfold carries on from here.
+  const playLabel = () => (state.playing === 1 ? '❚❚ Pause' : state.playing === 0 && state.t > 0 && state.t < 1 ? '▶ Continue' : '▶ Unfold');
+  function jump(t) {
+    state.playing = 0;
+    state.t = t;
+    apply();
   }
 
   function renderFormula(spec) {
@@ -109,7 +125,24 @@ export function mountDevelopment(root) {
   $('[data-solid]').addEventListener('change', (e) => { state.key = e.target.value; rebuild(); });
   $('[data-caps]').addEventListener('change', (e) => { state.caps = e.target.checked; rebuild(); });
   $('[data-t]').addEventListener('input', (e) => { state.playing = 0; state.t = Number(e.target.value); apply(); });
-  $('[data-play]').addEventListener('click', () => { state.playing = 1; });
+  $('[data-play]').addEventListener('click', () => {
+    if (state.playing === 1) { state.playing = 0; apply(); return; }
+    if (state.t >= 1) state.t = 0; // at the flat pattern, Unfold plays it again from the folded solid
+    state.playing = 1;
+    apply();
+  });
+  bindStepper(root, {
+    // Back goes to the nearest snapshot below the current pose, Next to the nearest above.
+    back: () => jump(Math.max(0, Math.ceil(state.t * STEPS - EPS) - 1) / STEPS),
+    next: () => jump(Math.min(1, (stepIndex() + 1) / STEPS)),
+    replay: () => {
+      state.t = 0;
+      state.playing = 1;
+      apply();
+    },
+    status: () => ({ index: stepIndex(), total: STEPS + 1, canBack: state.t > EPS, canNext: state.t < 1 - EPS }),
+    stage,
+  });
   $('[data-fold]').addEventListener('click', () => { state.playing = -1; });
 
   stage.onFrame((dt) => {

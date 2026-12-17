@@ -6,6 +6,7 @@ import { createStage, makeLabel, clearGroup, setVisible } from '../stage.js';
 import { complement, clean } from '../bio/dna.js';
 import { fragments, OKAZAKI } from '../bio/replication.js';
 import { html } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const STEP = 0.42;
 const BASE_COLOR = { A: 0xef4444, T: 0xfacc15, G: 0x22c55e, C: 0x3b82f6 };
@@ -26,6 +27,7 @@ export function mountReplication(root) {
         <button class="btn" data-play>▶ Replicate</button>
         <button class="btn secondary" data-reset>Reset</button>
       </div>
+      ${stepperRow({ label: 'base pair' })}
       <label class="slider-row wide"><span>Speed</span><input type="range" min="0.5" max="4" step="0.5" value="1.5" data-speed><output data-speed-out>1.5×</output></label>
 
       <div class="notice" data-msg></div>
@@ -80,12 +82,43 @@ export function mountReplication(root) {
     state.fork = -1;
     state.done = false;
     state.playing = false;
-    $('[data-play]').textContent = '▶ Replicate';
+    $('[data-play]').textContent = playLabel();
     stage.camera.position.set(0, 0, Math.max(10, n * STEP * 1.15));
     stage.controls.target.set(0, 0, 0);
     stage.saveHome();
     layout();
-    $('[data-msg]').innerHTML = 'One double helix (drawn flat here so the strands are easy to read). Press <b>Replicate</b>.';
+    $('[data-msg]').innerHTML = START_MSG;
+  }
+
+  const START_MSG = 'One double helix (drawn flat here so the strands are easy to read). Press <b>Replicate</b>.';
+  const playLabel = () => (state.playing ? '❚❚ Pause' : state.done ? '↺ Again' : state.fork > -1 ? '▶ Continue' : '▶ Replicate');
+  function forkMessage() {
+    const n = state.seq.length;
+    const f = Math.min(n, Math.floor(state.fork));
+    const frags = fragments(n, f).length;
+    return `Fork at base ${Math.max(1, f)} of ${n}. <b>Leading strand</b> (top): one base at a time. <b>Lagging strand</b> (bottom): ${frags} Okazaki fragment${frags === 1 ? '' : 's'} so far.`;
+  }
+
+  // Steps: k = 0 … n−1 is "base k + 1 unzipped and copied" (fork = k + 1); step n is the finished, separated pair
+  // of molecules; −1 is the untouched helix. layout() places every base from the fork alone, so any step can be
+  // shown directly, backwards included.
+  const total = () => state.seq.length + 1;
+  const stepIndex = () => (state.done ? state.seq.length : state.fork < 1 ? -1 : Math.min(state.seq.length - 1, Math.floor(state.fork) - 1));
+  function showStep(k) {
+    const n = state.seq.length;
+    if (k >= n) {
+      state.fork = n;
+      finish();
+      return;
+    }
+    state.done = false;
+    state.fork = k < 0 ? -1 : k + 1;
+    layout();
+    $('[data-msg]').innerHTML = k < 0 ? START_MSG : forkMessage();
+  }
+  function pause() {
+    state.playing = false;
+    $('[data-play]').textContent = playLabel();
   }
 
   // Place everything for the current fork position: left of the fork the strands are apart and being copied.
@@ -134,7 +167,27 @@ export function mountReplication(root) {
   $('[data-play]').addEventListener('click', () => {
     if (state.done) build();
     state.playing = !state.playing;
-    $('[data-play]').textContent = state.playing ? '❚❚ Pause' : '▶ Continue';
+    $('[data-play]').textContent = playLabel();
+  });
+  bindStepper(root, {
+    // Like a media player: from part-way through a base, Back returns to that base's step first.
+    back: () => {
+      const k = stepIndex();
+      showStep(!state.done && k >= 0 && state.fork > k + 1.05 ? k : k - 1);
+      pause();
+    },
+    next: () => {
+      if (!state.done) showStep(stepIndex() + 1);
+      pause();
+    },
+    replay: () => {
+      build();
+      state.playing = true;
+      $('[data-play]').textContent = playLabel();
+    },
+    status: () => ({ index: stepIndex(), total: total(), canBack: state.done || state.fork > -1, canNext: !state.done }),
+    stage,
+    allowStart: true,
   });
   $('[data-reset]').addEventListener('click', build);
   $('[data-seq]').addEventListener('change', build);
@@ -149,11 +202,8 @@ export function mountReplication(root) {
     const n = state.seq.length;
     state.fork = Math.min(n + 1, state.fork + dt * state.speed * 2);
     layout();
-    const f = Math.floor(state.fork);
-    if (f < n) {
-      const frags = fragments(n, f).length;
-      $('[data-msg]').innerHTML = `Fork at base ${Math.max(1, f)} of ${n}. <b>Leading strand</b> (top): one base at a time. <b>Lagging strand</b> (bottom): ${frags} Okazaki fragment${frags === 1 ? '' : 's'} so far.`;
-    } else if (!state.done) finish();
+    if (Math.floor(state.fork) < n) $('[data-msg]').innerHTML = forkMessage();
+    else if (!state.done) finish();
   });
 
   build();

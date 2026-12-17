@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage, makeLabel } from '../stage.js';
 import { MATERIALS, stressAt, toughness } from '../mech/material.js';
 import { html, formatNumber } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const GAUGE = 3; // world length of the gauge section at rest
 const R = 0.32;
@@ -20,6 +21,7 @@ export function mountStressStrain(root) {
         <button class="btn" data-pull>▶ Pull</button>
         <button class="btn secondary" data-reset>Reset</button>
       </div>
+      ${stepperRow({ label: 'stage of the test' })}
       <label class="slider-row wide"><span>Strain</span><input type="range" min="0" max="1" step="0.001" value="0" data-e><output data-e-out>0%</output></label>
 
       <div class="timing" data-graph></div>
@@ -32,7 +34,8 @@ export function mountStressStrain(root) {
   const $ = (sel) => root.querySelector(sel);
   const stage = createStage($('[data-viewport]'), { cameraPosition: [3, 1, 7.5], axes: false, grid: false });
   const scene = stage.scene;
-  const state = { mat: 'steel', f: 0, pulling: false, broken: false };
+  // f: progress to fracture (strain / εf). seek: an f that Back/Next are gliding to, and how fast (per second).
+  const state = { mat: 'steel', f: 0, pulling: false, broken: false, seek: null, seekRate: 1 };
 
   // Machine: two grips; the specimen between them is a lathe of revolution so it can neck in the middle.
   const gripMat = new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.6 });
@@ -56,6 +59,20 @@ export function mountStressStrain(root) {
 
   const mat = () => MATERIALS[state.mat];
   const strain = () => state.f * mat().ef;
+
+  // The landmarks of the curve, as f. Each sits a hair before its threshold so the message still describes
+  // the stage being reached (e.g. "Elastic" at the yield point) despite rounding in f × εf.
+  function stops() {
+    const m = mat();
+    if (!m.ductile) return [{ f: 0, name: 'Unloaded' }, { f: 0.5, name: 'Loading' }, { f: 1, name: 'Fracture' }];
+    const below = (e) => (e / m.ef) * (1 - 1e-9);
+    return [
+      { f: 0, name: 'Unloaded' },
+      { f: below(m.yield / (m.E * 1000)), name: 'Yield point' },
+      { f: below(m.eu), name: 'Ultimate strength' },
+      { f: 1, name: 'Fracture' },
+    ];
+  }
 
   // Profile of the specimen (radius along its length) for a given strain: uniform until UTS, then a neck.
   function specimen(e) {
@@ -155,23 +172,69 @@ export function mountStressStrain(root) {
     state.mat = b.dataset.m;
     root.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     state.pulling = false;
+    state.seek = null;
     setF(0);
   });
   $('[data-pull]').addEventListener('click', () => {
     if (state.f >= 1) setF(0);
+    state.seek = null;
     state.pulling = !state.pulling;
-    $('[data-pull]').textContent = state.pulling ? '❚❚ Pause' : '▶ Pull';
   });
-  $('[data-reset]').addEventListener('click', () => { state.pulling = false; $('[data-pull]').textContent = '▶ Pull'; setF(0); });
-  $('[data-e]').addEventListener('input', (ev) => { state.pulling = false; setF(Number(ev.target.value)); });
+  $('[data-reset]').addEventListener('click', () => { state.pulling = false; state.seek = null; setF(0); });
+  $('[data-e]').addEventListener('input', (ev) => { state.pulling = false; state.seek = null; setF(Number(ev.target.value)); });
+
+  // Back/Next glide to the previous/next landmark and stop. draw() rebuilds everything from f, so going back
+  // cuts the curve trace back and makes a broken specimen whole again.
+  const EPS = 1e-12;
+  const seekTo = (f) => {
+    state.pulling = false;
+    state.seek = f;
+    state.seekRate = Math.max(0.12, Math.abs(f - state.f) / 0.8); // any jump takes at most ~0.8 s
+  };
+  const seekFrom = () => (state.pulling ? state.f : state.seek ?? state.f);
+  bindStepper(root, {
+    back: () => {
+      const to = stops().findLast((s) => s.f < seekFrom() - EPS);
+      if (to) seekTo(to.f);
+    },
+    next: () => {
+      const to = stops().find((s) => s.f > seekFrom() + EPS);
+      if (to) seekTo(to.f);
+    },
+    replay: () => {
+      state.seek = null;
+      setF(0);
+      state.pulling = true;
+    },
+    status: () => {
+      const list = stops();
+      const i = list.findLastIndex((s) => s.f <= state.f + EPS);
+      const at = Math.abs(state.f - list[i].f) < 1e-9;
+      return {
+        index: i,
+        total: list.length,
+        canBack: state.f > EPS,
+        canNext: state.f < 1,
+        text: at ? `${i + 1} of ${list.length}: ${list[i].name}` : `${list[i].name} → ${list[i + 1].name}`,
+      };
+    },
+    stage,
+  });
 
   stage.onFrame((dt) => {
-    if (!state.pulling) return;
-    setF(state.f + dt * 0.12);
-    if (state.f >= 1) {
-      state.pulling = false;
-      $('[data-pull]').textContent = '↺ Again';
+    if (state.pulling) {
+      setF(state.f + dt * 0.12);
+      if (state.f >= 1) state.pulling = false;
+    } else if (state.seek !== null) {
+      const d = state.seek - state.f;
+      const move = state.seekRate * dt;
+      if (Math.abs(d) <= move) {
+        setF(state.seek);
+        state.seek = null;
+      } else setF(state.f + Math.sign(d) * move);
     }
+    const label = state.pulling ? '❚❚ Pause' : state.f >= 1 ? '↺ Again' : state.f > 0 ? '▶ Continue' : '▶ Pull';
+    if ($('[data-pull]').textContent !== label) $('[data-pull]').textContent = label;
   });
 
   root.querySelector('[data-m="steel"]').setAttribute('aria-selected', 'true');

@@ -5,9 +5,11 @@ import { createStage, makeLabel, clearGroup } from '../stage.js';
 import { checkBrackets } from '../ds/brackets.js';
 import { interact } from '../interact.js';
 import { html } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const PALETTE = [0xa78bfa, 0x22d3ee, 0xf472b6, 0xfacc15, 0x4ade80, 0xfb923c];
 const MAX = 9;
+const BRACKET_HINT = 'Opening brackets are pushed; each closing bracket must match the top.';
 const TEXT = {
   stack: { add: 'Push', remove: 'Pop', idea: '<b>LIFO</b>: last in, first out. You can only touch the <b>top</b>, like a stack of plates. Used for undo, the browser back button and function calls.' },
   queue: { add: 'Enqueue', remove: 'Dequeue', idea: '<b>FIFO</b>: first in, first out. Join at the <b>rear</b>, leave from the <b>front</b>, like a ticket line. Used for printer jobs, CPU scheduling and BFS.' },
@@ -45,7 +47,8 @@ export function mountStackQueue(root) {
           <button class="btn small secondary" data-try="( ( a + b )">unclosed</button>
         </div>
         <div class="btn-row"><button class="btn" data-check>▶ Check with a stack</button></div>
-        <div class="notice" data-bmsg>Opening brackets are pushed; each closing bracket must match the top.</div>
+        ${stepperRow({ label: 'character' })}
+        <div class="notice" data-bmsg>${BRACKET_HINT}</div>
       </div>
     </aside>
   `;
@@ -144,6 +147,7 @@ export function mountStackQueue(root) {
     $('[data-basic]').hidden = !basic;
     $('[data-brackets]').hidden = basic;
     buildScenery(); // brackets mode uses the stack tube
+    setChecking(false);
     if (basic) {
       $('[data-add]').textContent = TEXT[mode].add;
       $('[data-remove]').textContent = TEXT[mode].remove;
@@ -156,7 +160,8 @@ export function mountStackQueue(root) {
   }
 
   // Brackets: show the expression as a row of characters and replay the stack steps one per beat.
-  function startCheck() {
+  // run.i counts the steps already shown, so run.i − 1 is the step on screen (−1 = nothing checked yet).
+  function startCheck(play = true) {
     clearAll();
     const text = $('[data-expr]').value;
     const chars = [...text].filter((c) => c !== ' ');
@@ -166,21 +171,69 @@ export function mountStackQueue(root) {
       exprRow.add(l);
       return l;
     });
-    state.run = { steps, cells, i: 0, clock: 0.6 };
+    state.run = { steps, cells, i: 0, clock: 0.6, text, playing: false };
+    $('[data-bmsg]').innerHTML = BRACKET_HINT;
+    setChecking(play);
   }
 
-  function applyBracketStep(step) {
+  // Each step stores the whole stack after it, so any step can be shown by pushing/popping until the tube matches.
+  function syncStack(target) {
+    let keep = 0;
+    while (keep < state.items.length && keep < target.length && state.items[keep].text === target[keep]) keep++;
+    while (state.items.length > keep) remove();
+    for (let k = keep; k < target.length; k++) add(target[k]);
+  }
+
+  function showBracketStep(k) {
     const run = state.run;
-    run.cells.forEach((c, k) => c.element.classList.toggle('current', k === step.i));
-    if (step.action === 'push') add(step.ch);
-    if (step.action === 'pop') remove();
-    $('[data-bmsg]').innerHTML = step.action === 'fail' ? `<span class="warn-text">✗</span> ${step.msg}` : step.action === 'ok' ? `<span class="ok-text">✓</span> ${step.msg}` : step.msg;
+    run.i = Math.max(0, Math.min(run.steps.length, k + 1));
+    const step = run.steps[run.i - 1];
+    syncStack(step ? step.stack : []);
+    run.cells.forEach((c, j) => c.element.classList.toggle('current', step !== undefined && j === step.i));
+    $('[data-bmsg]').innerHTML = !step ? BRACKET_HINT
+      : step.action === 'fail' ? `<span class="warn-text">✗</span> ${step.msg}` : step.action === 'ok' ? `<span class="ok-text">✓</span> ${step.msg}` : step.msg;
+  }
+
+  function setChecking(on) {
+    const run = state.run;
+    if (run) {
+      run.playing = on;
+      run.clock = on ? 0.3 : 0;
+    }
+    $('[data-check]').textContent = on ? '❚❚ Pause' : run && run.i > 0 && run.i < run.steps.length ? '▶ Continue' : '▶ Check with a stack';
   }
 
   root.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => setMode(r.value)));
   $('[data-add]').addEventListener('click', () => add());
   $('[data-remove]').addEventListener('click', () => remove());
-  $('[data-check]').addEventListener('click', startCheck);
+  $('[data-check]').addEventListener('click', () => {
+    const run = state.run;
+    if (run?.playing) return setChecking(false);
+    // Carry on from a pause, unless the expression was edited or the check had finished.
+    if (run && run.text === $('[data-expr]').value && run.i < run.steps.length) return setChecking(true);
+    startCheck();
+  });
+  // Back/Next walk the check one character at a time (Next starts a paused check if none is running).
+  bindStepper($('[data-brackets]'), {
+    back: () => {
+      if (!state.run) return;
+      showBracketStep(state.run.i - 2);
+      setChecking(false);
+    },
+    next: () => {
+      if (!state.run || state.run.text !== $('[data-expr]').value) startCheck(false);
+      showBracketStep(state.run.i);
+      setChecking(false);
+    },
+    replay: () => startCheck(),
+    status: () => {
+      const run = state.run;
+      if (!run) return { index: -1, total: 0, canBack: false, canNext: state.mode === 'brackets' };
+      return { index: run.i - 1, total: run.steps.length };
+    },
+    stage,
+    allowStart: true,
+  });
   root.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => {
     $('[data-expr]').value = b.dataset.try;
     startCheck();
@@ -213,11 +266,12 @@ export function mountStackQueue(root) {
       return false;
     });
     const run = state.run;
-    if (run && run.i < run.steps.length) {
+    if (run?.playing) {
       run.clock -= dt;
       if (run.clock <= 0) {
-        applyBracketStep(run.steps[run.i++]);
+        showBracketStep(run.i);
         run.clock = 0.9;
+        if (run.i >= run.steps.length) setChecking(false);
       }
     }
   });

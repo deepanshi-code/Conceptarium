@@ -5,6 +5,7 @@ import { createStage, clearGroup } from '../stage.js';
 import { predict, mistakes, learnStep } from '../ml/perceptron.js';
 import { interact } from '../interact.js';
 import { html, formatNumber } from '../ui.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const SIZE = 8;
 const H = 0.35; // height per unit of score
@@ -51,9 +52,9 @@ export function mountPerceptron(root) {
       <h3>Learn</h3>
       <div class="btn-row">
         <button class="btn" data-train>▶ Train</button>
-        <button class="btn secondary" data-step>One step</button>
         <button class="btn secondary" data-reset>Reset</button>
       </div>
+      ${stepperRow({ label: 'update' })}
       <div class="readout" data-stats></div>
       <div class="notice" data-msg></div>
     </aside>
@@ -62,7 +63,8 @@ export function mountPerceptron(root) {
   const $ = (sel) => root.querySelector(sel);
   const stage = createStage($('[data-viewport]'), { cameraPosition: [-5, 7.5, 8.5], axes: false, grid: false });
   const scene = stage.scene;
-  const state = { points: PRESETS.separable(), w: [...START], shown: [...START], updates: 0, from: 0, training: false, clock: 0, flash: null };
+  // history: what the model looked like before each update (weights, where the scan was, ring, message), so Back can restore it.
+  const state = { points: PRESETS.separable(), w: [...START], shown: [...START], updates: 0, from: 0, training: false, clock: 0, flash: null, history: [] };
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), new THREE.MeshStandardMaterial({ color: 0x12153a, roughness: 0.95 }));
   floor.rotation.x = -Math.PI / 2;
@@ -159,13 +161,18 @@ export function mountPerceptron(root) {
       renderStats();
       return false;
     }
+    state.history.push({ w: state.w, from: state.from, updates: state.updates, ring: ringMesh.visible ? ringMesh.position.clone() : null, msg: $('[data-msg]').innerHTML });
     state.w = r.w;
     state.from = r.index + 1;
     state.updates += 1;
     ringMesh.position.set(r.point.x, 0.05, r.point.z);
     ringMesh.visible = true;
     setMsg(`A ${r.point.y > 0 ? 'pink' : 'cyan'} point was on the wrong side, so the sheet tilts towards it.`);
-    if (state.updates >= 400 && state.updates % 100 === 0) {
+    // Say so as soon as the last mistake is fixed, so stepping by hand also ends on "Learned!".
+    if (!mistakes(state.w, state.points).length) {
+      setTraining(false);
+      setMsg(`${$('[data-msg]').innerHTML}<br><span class="ok-text">✓ Every point is now on the right side after <b>${state.updates}</b> update${state.updates === 1 ? '' : 's'}. Learned!</span>`);
+    } else if (state.updates >= 400 && state.updates % 100 === 0) {
       setMsg('<b>Still not done.</b> If no straight line can split pink from cyan (like XOR), a single perceptron keeps bouncing forever. That is why we stack neurons into layers.');
     }
     renderStats();
@@ -177,13 +184,25 @@ export function mountPerceptron(root) {
     state.training = on;
     $('[data-train]').textContent = on ? '❚❚ Pause' : '▶ Train';
   }
+  // Undo the newest update: weights, bias, counters, the ringed point and the message all go back.
+  function stepBack() {
+    const h = state.history.pop();
+    if (!h) return;
+    Object.assign(state, { w: h.w, from: h.from, updates: h.updates });
+    ringMesh.visible = h.ring !== null;
+    if (h.ring) ringMesh.position.copy(h.ring);
+    setMsg(h.msg);
+    renderStats();
+  }
+
   function resetModel() {
     state.w = [...START];
     state.updates = 0;
     state.from = 0;
+    state.history = [];
     setTraining(false);
     ringMesh.visible = false;
-    setMsg('Press <b>Train</b> or <b>One step</b>. Points glowing dark red are currently misclassified.');
+    setMsg('Press <b>Train</b> or <b>Next ▶</b>. Points glowing dark red are currently misclassified.');
     renderStats();
   }
 
@@ -198,8 +217,19 @@ export function mountPerceptron(root) {
     resetModel();
   });
   $('[data-train]').addEventListener('click', () => setTraining(!state.training));
-  $('[data-step]').addEventListener('click', () => { setTraining(false); step(); });
   $('[data-reset]').addEventListener('click', resetModel);
+  // Back undoes one update, Next makes one, Replay starts again from the same starting weights and trains.
+  bindStepper(root, {
+    back: () => { setTraining(false); stepBack(); },
+    next: () => { setTraining(false); step(); },
+    replay: () => { resetModel(); setTraining(true); },
+    status: () => {
+      const n = state.history.length;
+      return { index: n - 1, total: 0, canBack: n > 0, canNext: mistakes(state.w, state.points).length > 0, text: n ? `Update ${n}` : 'Not trained yet' };
+    },
+    stage,
+    allowStart: true,
+  });
 
   const stopInteract = interact(stage, {
     pick: () => [floor],

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createStage, COLORS } from '../stage.js';
 import { renderMatrix, html } from '../ui.js';
 import { interact, rayOnPlane, cameraPlane } from '../interact.js';
+import { stepperRow, bindStepper } from '../stepper.js';
 
 const ORDERS = ['TRS', 'TSR', 'RTS', 'RST', 'STR', 'SRT'];
 const OP_NAMES = { T: 'Translate', R: 'Rotate', S: 'Scale' };
@@ -39,6 +40,7 @@ export function mountTransforms(root) {
         <input type="range" min="0" max="3" step="1" value="3" data-steps aria-label="Operations applied" aria-valuetext="3 of 3">
         <button class="btn" data-play>▶ Animate step by step</button>
       </div>
+      ${stepperRow({ label: 'operation' })}
 
       ${['T', 'R', 'S'].map((g) => html`
         <fieldset class="sliders">
@@ -83,7 +85,9 @@ export function mountTransforms(root) {
   const $ = (sel) => root.querySelector(sel);
 
   const params = Object.fromEntries(SLIDERS.map((s) => [s.key, s.value]));
-  const state = { order: 'TRS', steps: 3, playing: false, playClock: 0 };
+  // steps: operations applied (the slider); shown: where the model is drawn, which glides towards steps,
+  // so 1.5 means halfway through the second operation. hold: pause between operations while playing.
+  const state = { order: 'TRS', steps: 3, shown: 3, playing: false, hold: 0 };
 
   // The model: an asymmetric "F" so rotations and reflections are easy to tell apart.
   const model = buildModel(new THREE.MeshStandardMaterial({ color: COLORS.accent, roughness: 0.5, metalness: 0.1 }));
@@ -108,11 +112,15 @@ export function mountTransforms(root) {
     });
   });
   $('[data-order]').addEventListener('change', (e) => { state.order = e.target.value; update(); });
-  $('[data-steps]').addEventListener('input', (e) => { state.playing = false; setSteps(Number(e.target.value)); });
+  $('[data-steps]').addEventListener('input', (e) => { state.playing = false; jumpTo(Number(e.target.value)); });
   $('[data-play]').addEventListener('click', () => {
+    if (state.playing) {
+      state.playing = false;
+      return;
+    }
+    if (state.steps >= 3) jumpTo(0);
     state.playing = true;
-    state.playClock = 0;
-    setSteps(0);
+    state.hold = 0;
   });
   $('[data-reset]').addEventListener('click', () => {
     for (const s of SLIDERS) {
@@ -135,12 +143,43 @@ export function mountTransforms(root) {
     updateProjection();
   });
 
+  // Back/Next move the slider by one operation and the model glides there; quick clicks just glide faster.
+  bindStepper(root, {
+    back: () => {
+      state.playing = false;
+      if (state.steps > 0) setSteps(state.steps - 1);
+    },
+    next: () => {
+      state.playing = false;
+      if (state.steps < 3) setSteps(state.steps + 1);
+    },
+    replay: () => {
+      jumpTo(0);
+      state.playing = true;
+      state.hold = 0;
+    },
+    status: () => ({ index: state.steps - 1, total: 3, text: state.steps ? `Operation ${state.steps} of 3` : 'No operation yet' }),
+    stage,
+    allowStart: true,
+  });
+
   stage.onFrame((dt) => {
-    if (!state.playing) return;
-    state.playClock += dt;
-    const step = Math.min(3, Math.floor(state.playClock / 0.9));
-    if (step !== state.steps) setSteps(step);
-    if (step === 3) state.playing = false;
+    if (state.playing && state.shown === state.steps) {
+      state.hold += dt;
+      if (state.hold >= 0.3) {
+        state.hold = 0;
+        if (state.steps < 3) setSteps(state.steps + 1);
+        else state.playing = false;
+      }
+    }
+    if (state.shown !== state.steps) {
+      const d = state.steps - state.shown;
+      const move = Math.max(1 / 0.6, Math.abs(d) * 3) * dt;
+      state.shown = Math.abs(d) <= move ? state.steps : state.shown + Math.sign(d) * move;
+      update();
+    }
+    const label = state.playing ? '❚❚ Pause' : state.steps > 0 && state.steps < 3 ? '▶ Continue' : '▶ Animate step by step';
+    if ($('[data-play]').textContent !== label) $('[data-play]').textContent = label;
   });
   // Orbiting changes the projection only for orthographic zoom, but keep the readout honest.
   stage.controls.addEventListener('change', updateProjection);
@@ -153,14 +192,22 @@ export function mountTransforms(root) {
     update();
   }
 
-  function buildMatrices() {
-    const d = THREE.MathUtils.degToRad;
-    const T = new THREE.Matrix4().makeTranslation(params.tx, params.ty, params.tz);
+  // Set the operations and draw them at once (no glide): slider drags, Replay and a fresh Play.
+  function jumpTo(n) {
+    state.shown = n;
+    setSteps(n);
+  }
+
+  // f = 1 gives the full T, R and S; a smaller f gives that fraction of each (used mid-glide).
+  function buildMatrices(f = 1) {
+    const d = (deg) => THREE.MathUtils.degToRad(deg * f);
+    const T = new THREE.Matrix4().makeTranslation(params.tx * f, params.ty * f, params.tz * f);
     const R = new THREE.Matrix4()
       .makeRotationZ(d(params.rz))
       .multiply(new THREE.Matrix4().makeRotationY(d(params.ry)))
       .multiply(new THREE.Matrix4().makeRotationX(d(params.rx)));
-    const S = new THREE.Matrix4().makeScale(params.sx, params.sy, params.sz);
+    const s = (v) => 1 + (v - 1) * f;
+    const S = new THREE.Matrix4().makeScale(s(params.sx), s(params.sy), s(params.sz));
     return { T, R, S };
   }
 
@@ -171,10 +218,14 @@ export function mountTransforms(root) {
     const partial = [new THREE.Matrix4()];
     for (const op of applyOrder) partial.push(mats[op].clone().multiply(partial.at(-1)));
 
-    model.matrix.copy(partial[state.steps]);
+    // Mid-glide, the next operation is applied only partly on top of the ones already done.
+    const k = Math.floor(state.shown);
+    const f = state.shown - k;
+    if (f > 1e-6) model.matrix.copy(buildMatrices(f)[applyOrder[k]].multiply(partial[k]));
+    else model.matrix.copy(partial[k]);
     model.matrixWorldNeedsUpdate = true;
     ghosts.forEach((g, i) => {
-      g.visible = i < state.steps;
+      g.visible = i < state.shown;
       g.matrix.copy(partial[i]);
       g.matrixWorldNeedsUpdate = true;
     });
