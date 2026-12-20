@@ -5,3 +5,5 @@ Thumbs.db
 # Trailer recordings (large; regenerate with promo/record-trailer.mjs)
 promo/*.mp4
 promo/frames/
+promo/demo-frames/
+promo/project-frames/

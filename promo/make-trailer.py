@@ -1,5 +1,7 @@
 # Turns the recorded screencast frames (variable timing) into a smooth 30 fps H.264 MP4.
-# Usage: python make-trailer.py <frames-dir> <out.mp4>
+# Usage: python make-trailer.py <frames-dir> <out.mp4> [--keep-fades]
+# --keep-fades keeps every frame at its recorded length, so video time matches recording time (needed when cuts are
+# timed to narration words, and when a dark overlay such as the search box must not be mistaken for a fade).
 import json, subprocess, sys
 from pathlib import Path
 import imageio_ffmpeg
@@ -13,7 +15,7 @@ durs = [(times[i + 1] - t) if i + 1 < len(times) else 1 / 30 for i, t in enumera
 def is_fade(i):
     st = ImageStat.Stat(Image.open(frames_dir / f'f{i:05d}.jpg').convert('L').resize((160, 90)))
     return st.mean[0] < 12 and st.stddev[0] < 3
-fade = [is_fade(i) for i in range(len(times))]
+fade = [False] * len(times) if '--keep-fades' in sys.argv else [is_fade(i) for i in range(len(times))]
 i = 0
 while i < len(times):
     if fade[i]:
