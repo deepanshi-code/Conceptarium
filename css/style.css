@@ -1432,3 +1432,18 @@ body.in-concept .nav-btn { font-family: var(--font-mono); letter-spacing: 0.1em;
     linear-gradient(var(--k), var(--k)) left bottom / 10px 1px no-repeat, linear-gradient(var(--k), var(--k)) left bottom / 1px 10px no-repeat,
     linear-gradient(var(--k), var(--k)) right bottom / 10px 1px no-repeat, linear-gradient(var(--k), var(--k)) right bottom / 1px 10px no-repeat;
 }
+
+/* --- Phones and tablets: no frosted glass ------------------------------------------------------------------- */
+/* A blur behind a box is recomputed every time what is behind it changes, and here that is a moving 3D layer:
+   on a phone it is the single most expensive thing on the page. Solid dark panels look the same at this size. */
+@media (max-width: 820px), (pointer: coarse) {
+  .topbar, body.scrolled:not(.in-concept) .topbar, .panel, .story-card, .search-bar, .btn.ghost, .view-tools button, #app.view .view-tools button, .sky-tip { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body.scrolled:not(.in-concept) .topbar { background: rgba(4, 5, 12, 0.96); }
+  .story-card { background: rgba(4, 5, 12, 0.86); }
+  .search-bar { background: rgba(4, 5, 12, 0.88); }
+  #app.view .panel { background: rgba(6, 7, 16, 0.96); }
+  /* The sky is for tapping; a swipe on it scrolls the page. */
+  .sky-frame canvas { touch-action: pan-y; cursor: default; }
+}
+/* On touch screens home.js brings each swipe to rest on a whole story screen itself (see "Touch:" there). */
+@media (pointer: coarse) { #app.home-view { scroll-snap-type: none; } }

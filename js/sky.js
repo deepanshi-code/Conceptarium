@@ -14,11 +14,15 @@ const MAP_DIST = 21;
 export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
   // The hero sky is a soft backdrop whose nebula shaders run per pixel: a low resolution looks the same and costs
   // far less, and 30 frames a second is plenty. The map is small stars and text, so it is drawn at full sharpness.
-  const stage = createStage(container, { cameraPosition: [0, 1.2, CAMERA_DIST], axes: false, grid: false, maxPixelRatio: mode === 'hero' ? 1 : 2, maxFps: mode === 'hero' ? 30 : 0, staticLabels: mode !== 'hero' });
+  // On touch screens a finger on the sky must scroll the page, not turn the sky (it fills the screen's width, so
+  // turning it would trap the scroll); a tap still opens a star.
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  const stage = createStage(container, { cameraPosition: [0, 1.2, CAMERA_DIST], axes: false, grid: false, maxPixelRatio: mode === 'hero' ? 1 : (touch ? 1.5 : 2), maxFps: mode === 'hero' ? 30 : 0, staticLabels: mode !== 'hero' });
   const { controls, scene: root } = stage;
   controls.target.set(0, 0.6, 0);
   controls.enableZoom = false;
   controls.enablePan = false;
+  if (touch) { controls.enabled = false; controls.domElement.style.touchAction = 'pan-y'; }
   // Let people look around a little without flipping the sky over.
   controls.minAzimuthAngle = -0.45;
   controls.maxAzimuthAngle = 0.45;
@@ -181,7 +185,7 @@ export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
     if (hovered) {
       const { concept, subject } = hovered.userData;
       tip.style.setProperty('--c', subject.color);
-      tip.innerHTML = `<small>${subject.name}</small><b>${concept.title}</b><span>Click to open →</span>`;
+      tip.innerHTML = `<small>${subject.name}</small><b>${concept.title}</b><span>${touch ? 'Tap again to open' : 'Click to open'} →</span>`;
     }
   };
   const track = (e) => {
@@ -190,15 +194,18 @@ export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
     mouse.y = e.clientY - rect.top;
     mouse.inside = true;
   };
-  canvas.addEventListener('pointermove', track);
-  canvas.addEventListener('pointerleave', () => { mouse.inside = false; });
+  // A finger has no hover: the first tap on a star shows its name, a second tap on the same star opens it.
+  let tapped = null;
+  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') track(e); });
+  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') mouse.inside = false; });
   canvas.addEventListener('pointerdown', (e) => { track(e); downAt = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
-    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+    const finger = e.pointerType === 'touch';
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > (finger ? 12 : 5)) return;
     track(e);
     const hit = pick();
+    if (finger && hit !== tapped) { tapped = hit; mouse.inside = Boolean(hit); return; }
     if (hit) location.hash = `#/${hit.userData.concept.path}`;
-    if (e.pointerType === 'touch') mouse.inside = false;
   });
 
   let time = 0;

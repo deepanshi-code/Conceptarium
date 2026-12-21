@@ -277,8 +277,12 @@ export function buildStardust(layer, { scrollEl, scenes, stops }) {
     return null;
   }
   const narrow = () => layer.clientWidth < 820;
-  const count = narrow() ? 7000 : 15000;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  // Phones and tablets get a lighter layer: fewer points, fewer pixels, half the frame rate, and no drawing at all
+  // once the dust has settled into the still backdrop behind the catalog. Their GPUs share memory with the page,
+  // so a full-screen layer redrawn 60 times a second makes scrolling the rest of the page stutter.
+  const lite = narrow() || window.matchMedia('(pointer: coarse)').matches;
+  const count = lite ? 4500 : 15000;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 1.5));
   renderer.setClearColor(0x000000, 0);
   layer.appendChild(renderer.domElement);
 
@@ -365,12 +369,14 @@ export function buildStardust(layer, { scrollEl, scenes, stops }) {
 
   const draw = (now) => {
     raf = 0;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    if (lite && now - last < 30) { raf = requestAnimationFrame(draw); return; } // about 30 frames a second
+    const dt = Math.min(0.07, (now - last) / 1000 || 0);
     last = now;
     const calm = reduceMotion.matches ? 0 : 1;
     const goal = target.i + target.t;
     // Slow on purpose: the dust takes a couple of seconds to re-form, so the change itself can be watched.
-    shown = calm ? shown + (goal - shown) * Math.min(1, dt * 1.5) : goal;
+    // A long jump (a link to the catalog, say) catches up faster, so the dust is not left flying over the text.
+    shown = calm ? shown + (goal - shown) * Math.min(1, dt * 1.5 * Math.max(1, Math.abs(goal - shown))) : goal;
     if (Math.abs(goal - shown) < 0.002) shown = goal;
     const i = Math.min(all.length - 2, Math.floor(shown));
     const mix = Math.min(1, shown - i);
@@ -388,10 +394,11 @@ export function buildStardust(layer, { scrollEl, scenes, stops }) {
     const rb = turn(all[i + 1], uniforms.uTime.value, calm);
     points.rotation.set(ra.x + (rb.x - ra.x) * e, ra.y + (rb.y - ra.y) * e, 0);
     // The scattered field is only a backdrop for the sections below, so it is dimmer than the shapes.
-    uniforms.uAlpha.value = i === all.length - 2 ? 1 - e * 0.5 : 1;
+    uniforms.uAlpha.value = i === all.length - 2 ? 1 - e * (lite ? 0.8 : 0.5) : 1; // fainter on small screens, where it sits right behind the text
 
     renderer.render(scene, camera);
-    if (running && (calm || shown !== goal)) raf = requestAnimationFrame(draw);
+    const settled = lite && shown === goal && goal >= all.length - 1; // the still backdrop: nothing left to animate
+    if (running && !settled && (calm || shown !== goal)) raf = requestAnimationFrame(draw);
   };
   const kick = () => { if (running && !raf) { last = performance.now(); raf = requestAnimationFrame(draw); } };
 

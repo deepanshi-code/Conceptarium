@@ -200,6 +200,10 @@ await send('Page.navigate', { url: `${BASE}#/beam` });
 const ready = await js(`new Promise((res) => { const t0 = Date.now(); const f = () => document.querySelector('#app .panel') ? res(Date.now() - t0 + 1) : Date.now() - t0 > 40000 ? res(false) : setTimeout(f, 100); f(); })`);
 if (!ready) { console.log('the site never loaded'); chrome.kill(); process.exit(1); }
 console.log('site ready after', ready, 'ms');
+// Drop any older copy the service worker kept from a previous recording, so the current styles are filmed.
+await js(`(async () => { for (const k of await caches.keys()) await caches.delete(k); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); })()`);
+await send('Page.reload', { ignoreCache: true });
+await sleep(4000);
 await js(`localStorage.clear(); 1`); // a fresh visitor: no predictions or quiz answers remembered from earlier runs
 const ROUTES = ['projectile', 'engine', 'eigen', 'orbitals', 'cell', 'circuits', 'truss', 'structures/tree', 'beam'];
 for (const h of ROUTES) { await js(`location.hash = '#/${h}'`); await sleep(1300); }
@@ -208,22 +212,30 @@ await sleep(2500);
 await helpers();
 recording = true;
 
-// 1. Hook: the home page.
+// 1. Hook: the home page's stardust. The whirlpool, then the dust re-forms into an atom and a tree as the
+// narrator names them.
+const scrollHome = (target, ms) => js(`(async () => {
+  const app = document.querySelector('#app');
+  const top = (e) => e.getBoundingClientRect().top - app.getBoundingClientRect().top + app.scrollTop;
+  const steps = [...document.querySelectorAll('[data-step]')];
+  const to = ${target} === 'sky' ? (() => { const f = document.querySelector('.sky-frame'); return top(f) - (app.clientHeight - f.offsetHeight) / 2 - 20; })() : top(steps[${target === 'sky' ? 0 : target}]);
+  const s0 = app.scrollTop; const t0 = performance.now();
+  app.style.scrollSnapType = 'none'; // the recorder scrolls by hand; snapping would fight the easing
+  await new Promise((res) => { const f = (t) => { const k = Math.min(1, (t - t0) / ${ms}); const e = k < 0.5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2; app.scrollTop = s0 + (to - s0) * e; if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+})()`);
 await scene('hook', async () => {
+  const t0 = Date.now();
   await cap('See the concepts you were <em>told to imagine</em>', 'Interactive 3D models for engineering students');
-  await sleep(5500);
+  await untilWord(t0, 'hook', 'Bending', 0.5);
+  await cap('');
+  await scrollHome(0, 1500); // the atom
+  await untilWord(t0, 'hook', 'Recursion', 0.9);
+  await scrollHome(3, 2200); // through DNA and waves to the tree
 });
 
 // 2. The concept sky.
 await scene('sky', async () => {
-  await js(`(async () => {
-    const app = document.querySelector('#app');
-    const sc = app.scrollHeight > app.clientHeight + 5 ? app : document.scrollingElement;
-    const sky = document.querySelector('#sky'); if (!sky) return;
-    const target = sky.getBoundingClientRect().top - (sc === app ? app.getBoundingClientRect().top : 0) + sc.scrollTop - 10;
-    const s0 = sc.scrollTop; const t0 = performance.now();
-    await new Promise((res) => { const f = (t) => { const k = Math.min(1, (t - t0) / 1300); sc.scrollTop = s0 + (target - s0) * (1 - (1 - k) ** 3); if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
-  })()`);
+  await scrollHome("'sky'", 1800);
   await cap('<em>58</em> models · <em>15</em> subjects', 'Every star is a concept you can open');
 });
 

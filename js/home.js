@@ -126,7 +126,7 @@ export function mountHome(root) {
       <div class="section-head ruled reveal">
         <p class="rule-label"><b>01</b>The concept sky</p>
         <h2>Every subject is a <em>constellation.</em></h2>
-        <p>Hover a star to see its name, click to open it. Drag to look around.</p>
+        <p>${window.matchMedia('(pointer: coarse)').matches ? 'Tap a star to see its name, tap it again to open it.' : 'Hover a star to see its name, click to open it. Drag to look around.'}</p>
       </div>
       <p class="sr-only">The concept sky is a visual map of the same concepts listed below.</p>
       <div class="sky-frame reveal" data-map aria-hidden="true"></div>
@@ -319,6 +319,38 @@ export function mountHome(root) {
   };
   root.addEventListener('wheel', onWheel, { passive: false });
 
+  // Touch: a swipe through the story always comes to rest on a whole screen, never between two (where the dust
+  // is still a shapeless cloud and the caption is cut in half). CSS snapping only catches swipes that happen to
+  // stop near a screen, so on touch screens it is switched off (style.css) and this does the job: once the finger
+  // is up and the page has stopped, glide to the next screen in the direction of travel.
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  let touching = false;
+  let swipeFrom = 0;
+  let settleTimer = 0;
+  const settle = () => {
+    if (touching) return;
+    const stops = pages();
+    const y = root.scrollTop;
+    if (y >= stops[stops.length - 1] - 2) return; // the free-scrolling part of the page
+    const slack = root.clientHeight * 0.1;
+    const moved = y - swipeFrom;
+    const nearest = stops.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+    const target = Math.abs(moved) < slack ? nearest
+      : moved > 0 ? stops.find((s) => s > y - slack) ?? nearest
+      : [...stops].reverse().find((s) => s < y + slack) ?? nearest;
+    swipeFrom = target;
+    if (Math.abs(target - y) > 2) root.scrollTo({ top: target, behavior: scrollBehavior() });
+  };
+  const settleSoon = () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 140); };
+  const onTouchStart = () => { touching = true; clearTimeout(settleTimer); swipeFrom = root.scrollTop; };
+  const onTouchEnd = (e) => { touching = e.touches.length > 0; settleSoon(); };
+  if (coarse) {
+    root.addEventListener('touchstart', onTouchStart, { passive: true });
+    root.addEventListener('touchend', onTouchEnd, { passive: true });
+    root.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    root.addEventListener('scroll', settleSoon, { passive: true });
+  }
+
   // The floating top bar docks to the top edge as a solid strip once the hero has scrolled away, so cards
   // never show through it. #app is the scroll container here, not the window.
   const hero = $('.hero');
@@ -399,6 +431,11 @@ export function mountHome(root) {
     dust?.dispose();
     root.removeEventListener('scroll', onScroll);
     root.removeEventListener('wheel', onWheel);
+    clearTimeout(settleTimer);
+    root.removeEventListener('touchstart', onTouchStart);
+    root.removeEventListener('touchend', onTouchEnd);
+    root.removeEventListener('touchcancel', onTouchEnd);
+    root.removeEventListener('scroll', settleSoon);
     barSize.disconnect();
     root.style.removeProperty('--home-bar-h');
     document.body.classList.remove('scrolled');
