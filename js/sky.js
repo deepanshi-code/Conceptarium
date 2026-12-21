@@ -1,19 +1,21 @@
-// The home page skies. Two modes share one scene recipe (night dome, northern lights, stars):
-//  - 'hero': adds a glowing planet horizon that rises as the page scrolls; nothing to click.
-//  - 'map':  adds the constellations of concepts; click a star to open it.
+// The home page skies. Two modes:
+//  - 'hero': a night dome with northern lights and a glowing planet horizon that rises as the page scrolls;
+//            nothing to click. (Not used by the home page at the moment.)
+//  - 'map':  an orrery of subjects: constellations of concepts orbiting a core, drawn over the page's own sky.
+//            Hover a star for its name, click to open it.
 import * as THREE from 'three';
-import { createStage, makeLabel } from './stage.js';
+import { createStage } from './stage.js';
 import { CATALOG, SUBJECTS } from './catalog.js';
 import { reduceMotion } from './motion.js';
 
 const CAMERA_DIST = 18;
+const MAP_DIST = 21;
 
 export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
-  // Both skies are soft backdrops: a lower resolution looks the same and costs far less (their nebula shaders
-  // run per pixel). The hero is only a background, so 30 frames a second is plenty.
-  const stage = createStage(container, { cameraPosition: [0, 1.2, CAMERA_DIST], axes: false, grid: false, maxPixelRatio: 1, maxFps: mode === 'hero' ? 30 : 0, staticLabels: mode !== 'hero' });
+  // The hero sky is a soft backdrop whose nebula shaders run per pixel: a low resolution looks the same and costs
+  // far less, and 30 frames a second is plenty. The map is small stars and text, so it is drawn at full sharpness.
+  const stage = createStage(container, { cameraPosition: [0, 1.2, CAMERA_DIST], axes: false, grid: false, maxPixelRatio: mode === 'hero' ? 1 : 2, maxFps: mode === 'hero' ? 30 : 0, staticLabels: mode !== 'hero' });
   const { controls, scene: root } = stage;
-  root.background = new THREE.Color(0x040616);
   controls.target.set(0, 0.6, 0);
   controls.enableZoom = false;
   controls.enablePan = false;
@@ -23,10 +25,10 @@ export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
   controls.minPolarAngle = 1.25;
   controls.maxPolarAngle = 1.75;
 
-  const shaders = [buildDome(), ...buildAurora()];
-  root.add(...shaders, buildStarfield());
-
   if (mode === 'hero') {
+    root.background = new THREE.Color(0x040616);
+    const shaders = [buildDome(), ...buildAurora()];
+    root.add(...shaders, buildStarfield());
     controls.enableRotate = false; // the hero is a backdrop; the page scrolls instead
     const planet = buildPlanet();
     // On tall, narrow screens the hero text runs lower, so sink the horizon a little further.
@@ -51,106 +53,224 @@ export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
     return stage;
   }
 
-  // Map mode: constellations centred in the section. Wide screens get an oval facing the camera,
-  // phones a 2 × 3 grid, which keeps labels apart in a narrow frame.
-  const aspect = container.clientWidth / Math.max(1, container.clientHeight);
-  const halfH = CAMERA_DIST * Math.tan(THREE.MathUtils.degToRad(25));
-  const halfW = halfH * aspect;
-  const wide = container.clientWidth > 900;
-  const map = wide
-    ? { cx: 0, cy: 0.4, rx: Math.min(halfW * 0.55, 11), ry: Math.min(halfH * 0.58, 5), spread: 1 }
-    : { cx: 0, cy: 0.6, colX: halfW * 0.47, rowGap: halfH * 0.5, spread: 0.6 };
-  // Wide screens: an oval facing the camera. Phones: a 2 × 3 grid, which keeps labels apart in a narrow frame.
-  const centerFor = (si, count) => {
-    if (!wide) {
-      const rows = Math.ceil(count / 2);
-      return new THREE.Vector3((si % 2 ? 1 : -1) * map.colX, ((rows - 1) / 2 - Math.floor(si / 2)) * map.rowGap * (3 / Math.max(3, rows)), 0);
-    }
-    const angle = Math.PI / 2 + (si / count) * Math.PI * 2;
-    return new THREE.Vector3(Math.cos(angle) * map.rx, Math.sin(angle) * map.ry, (si % 2 ? -1 : 1) * 0.8);
+  // Map mode: an orrery of subjects. Each subject is a constellation that travels round a glowing core on one of
+  // two tilted orbits (turning opposite ways), so near ones pass large and bright in front while far ones shrink
+  // and dim behind. The page's own nebula and stardust show through: this scene has no backdrop of its own.
+  const cam = stage.camera;
+  cam.position.set(0, 0.4, MAP_DIST);
+  controls.target.set(0, 0, 0);
+  const narrow = container.clientWidth < 700;
+  const halfH = MAP_DIST * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+  const halfW = halfH * (container.clientWidth / Math.max(1, container.clientHeight));
+  const spread = narrow ? 0.7 : 1;
+  // How far the orbits lean towards the viewer (nearer means lower on screen). A phone's frame is tall and
+  // narrow, so there the orbits are seen much more from above and fill the height instead of the width.
+  const TILT = narrow ? 1.05 : 0.5;
+  const orbits = [
+    { rx: Math.min(halfW * (narrow ? 0.42 : 0.34), 7), rz: narrow ? 5 : 4.2, speed: -0.075 },
+    { rx: Math.min(halfW * (narrow ? 0.74 : 0.7), 15), rz: narrow ? 10.5 : 8, speed: 0.05 },
+  ];
+  const onOrbit = (orbit, a, out) => {
+    const zr = Math.sin(a) * orbit.rz;
+    return out.set(Math.cos(a) * orbit.rx, -zr * Math.sin(TILT), zr * Math.cos(TILT));
   };
 
   const sky = new THREE.Group();
-  sky.position.set(map.cx, map.cy, 0);
+  sky.position.y = narrow ? 0.4 : 1.1;
   root.add(sky);
-
   const glow = glowTexture();
-  const stars = [];
-  const subjects = Object.entries(SUBJECTS);
-  subjects.forEach(([key, subject], si) => {
-    // Evenly spaced and facing the camera, so no constellation can hide behind another.
-    const center = centerFor(si, subjects.length);
-    const color = new THREE.Color(subject.color);
-    const members = CATALOG.filter((c) => c.subject === key);
-    const radius = members.length === 1 ? 0 : (0.5 + 0.14 * members.length) * map.spread;
-    const points = members.map((_, k) => {
-      const a = si + (k / members.length) * Math.PI * 2;
-      return center.clone().add(new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius * 0.8, Math.sin(k * 2.1) * 0.5));
-    });
 
+  // The core, and a thin trail of dust along each orbit.
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xf0a9c2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  core.scale.setScalar(narrow ? 3 : 4.6);
+  sky.add(core);
+  const coreDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  coreDot.scale.setScalar(narrow ? 1 : 1.5);
+  sky.add(coreDot);
+  const tmp = new THREE.Vector3();
+  for (const orbit of orbits) {
+    const pos = [];
+    for (let k = 0; k < 520; k++) {
+      onOrbit(orbit, Math.random() * Math.PI * 2, tmp);
+      pos.push(tmp.x + (Math.random() - 0.5) * 0.5, tmp.y + (Math.random() - 0.5) * 0.16, tmp.z + (Math.random() - 0.5) * 0.5);
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    sky.add(new THREE.Points(geom, new THREE.PointsMaterial({ map: glow, color: 0xcbbcff, size: 0.16, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })));
+  }
+
+  // Subjects with the most concepts take the roomier outer orbit.
+  const subjects = Object.entries(SUBJECTS)
+    .map(([key, subject]) => ({ key, subject, members: CATALOG.filter((c) => c.subject === key) }))
+    .filter((s) => s.members.length);
+  const bySize = [...subjects].sort((a, b) => b.members.length - a.members.length);
+  const outer = new Set(bySize.slice(0, Math.ceil(subjects.length * 0.6)).map((s) => s.key));
+  const counts = [subjects.length - outer.size, outer.size];
+  const placed = [0, 0];
+
+  const stars = [];
+  const clusters = subjects.map(({ key, subject, members }) => {
+    const ring = outer.has(key) ? 1 : 0;
+    const angle = (placed[ring]++ / counts[ring]) * Math.PI * 2 + ring * 0.4;
+    const color = new THREE.Color(subject.color);
+    const group = new THREE.Group();
+    const radius = members.length === 1 ? 0 : (0.45 + 0.12 * members.length) * spread;
+    const points = members.map((_, k) => {
+      const a = angle + (k / members.length) * Math.PI * 2;
+      return new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius * 0.8, Math.sin(k * 2.1) * 0.4);
+    });
+    const cluster = { key, ring, angle, group, color, radius, stars: [], line: null, label: null, depth: 0 };
     members.forEach((concept, k) => {
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color(0xffffff), 0.35) }));
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color(0xffffff), 0.45), transparent: true }));
       orb.position.copy(points[k]);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       halo.scale.setScalar(1.2);
       orb.add(halo);
-      const label = makeLabel(concept.title, new THREE.Vector3(0, 0.42, 0), 0xe6e9f2, 'star-label');
-      orb.add(label);
-      orb.userData = { concept, label, halo, phase: Math.random() * Math.PI * 2 };
-      sky.add(orb);
+      orb.userData = { concept, subject, halo, cluster, phase: Math.random() * Math.PI * 2 };
+      group.add(orb);
+      cluster.stars.push(orb);
       stars.push(orb);
     });
-
     if (points.length > 1) {
       const loop = points.length > 2 ? [...points, points[0]] : points;
-      sky.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.25 })));
+      cluster.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.3 }));
+      group.add(cluster.line);
     }
-    sky.add(makeLabel(subject.name, center.clone().add(new THREE.Vector3(0, -(radius + 0.65), 0)), color.getHex(), 'constellation-label'));
+    cluster.label = textSprite(subject.name, subject.color, narrow ? 0.62 : 0.42);
+    cluster.label.position.set(0, -(radius + 0.62), 0);
+    group.add(cluster.label);
+    sky.add(group);
+    return cluster;
   });
+  // The labels are drawn into small pictures; draw them again once the site's own font has arrived.
+  document.fonts?.ready.then(() => { for (const c of clusters) c.label.userData.redraw(); });
 
-  // Hover to highlight, click to open.
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
+  // One name tag follows whichever star the pointer is on.
+  const tip = document.createElement('div');
+  tip.className = 'sky-tip';
+  tip.hidden = true;
+  container.appendChild(tip);
+
+  // Hover to highlight, click to open. Stars far away are tiny, so the nearest one within a thumb's reach counts.
   const canvas = container.querySelector('canvas');
+  const mouse = { x: 0, y: 0, inside: false };
   let hovered = null;
   let downAt = null;
-  const pick = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(pointer, stage.camera);
-    return raycaster.intersectObjects(stars, false)[0]?.object ?? null;
+  const screenOf = (orb, out) => {
+    orb.getWorldPosition(out).project(cam);
+    out.x = (out.x * 0.5 + 0.5) * canvas.clientWidth;
+    out.y = (-out.y * 0.5 + 0.5) * canvas.clientHeight;
+    return out;
   };
-  canvas.addEventListener('pointermove', (e) => {
-    const hit = pick(e);
+  const pick = () => {
+    if (!mouse.inside) return null;
+    let best = null;
+    let bestD = 26;
+    for (const orb of stars) {
+      screenOf(orb, tmp);
+      const d = Math.hypot(tmp.x - mouse.x, tmp.y - mouse.y) - orb.userData.cluster.depth * 6; // near stars win ties
+      if (d < bestD) { bestD = d; best = orb; }
+    }
+    return best;
+  };
+  const setHover = (hit) => {
     if (hit === hovered) return;
-    hovered?.userData.label.element.classList.remove('hot');
     hovered = hit;
-    hovered?.userData.label.element.classList.add('hot');
     canvas.style.cursor = hovered ? 'pointer' : 'grab';
-  });
-  canvas.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+    tip.hidden = !hovered;
+    if (hovered) {
+      const { concept, subject } = hovered.userData;
+      tip.style.setProperty('--c', subject.color);
+      tip.innerHTML = `<small>${subject.name}</small><b>${concept.title}</b><span>Click to open →</span>`;
+    }
+  };
+  const track = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+    mouse.inside = true;
+  };
+  canvas.addEventListener('pointermove', track);
+  canvas.addEventListener('pointerleave', () => { mouse.inside = false; });
+  canvas.addEventListener('pointerdown', (e) => { track(e); downAt = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
-    const hit = pick(e);
+    track(e);
+    const hit = pick();
     if (hit) location.hash = `#/${hit.userData.concept.path}`;
+    if (e.pointerType === 'touch') mouse.inside = false;
   });
 
   let time = 0;
+  let flow = 1; // how fast the orbits turn: stopped while a star is picked, so it can be clicked
   stage.onFrame((dt) => {
-    // With "reduce motion" on, the stars stop twinkling and the aurora holds still; hover still enlarges a star.
+    // With "reduce motion" on, the orbits stand still and the stars stop twinkling; hover and click still work.
     const still = reduceMotion.matches;
     if (!still) time += dt;
-    // Stars twinkle through their glow (a sprite), not their own size: each star's name label hangs off the star,
-    // so scaling the star would move all 58 labels every frame and make the browser re-lay them out.
-    for (const orb of stars) {
-      const { halo, phase } = orb.userData;
-      if (!still) halo.scale.setScalar(1.2 + 0.18 * Math.sin(time * 2 + phase));
-      const target = orb === hovered ? 1.8 : 1;
-      if (Math.abs(orb.scale.x - target) > 0.001) orb.scale.setScalar(THREE.MathUtils.lerp(orb.scale.x, target, 0.2));
+    setHover(pick());
+    flow += ((still || hovered ? 0 : 1) - flow) * Math.min(1, dt * 4);
+    core.material.opacity = 0.5 + (still ? 0 : 0.08 * Math.sin(time * 1.3));
+
+    for (const c of clusters) {
+      const orbit = orbits[c.ring];
+      c.angle += orbit.speed * flow * dt;
+      onOrbit(orbit, c.angle, c.group.position);
+      c.depth = Math.sin(c.angle) * 0.5 + 0.5; // 0 at the back of the orbit, 1 at the front
+      const lit = hovered ? (hovered.userData.cluster === c ? 1 : 0.75) : 1;
+      const fade = (0.6 + 0.4 * c.depth) * lit;
+      if (c.line) c.line.material.opacity = (hovered?.userData.cluster === c ? 0.9 : 0.32) * fade;
+      c.label.material.opacity = Math.min(1, 0.62 + 0.5 * c.depth) * lit;
+      for (const orb of c.stars) {
+        const { halo, phase } = orb.userData;
+        orb.material.opacity = Math.min(1, fade + 0.15);
+        halo.material.opacity = fade;
+        const twinkle = still ? 1.2 : 1.2 + 0.2 * Math.sin(time * 2 + phase);
+        const target = orb === hovered ? 1.15 : 1;
+        if (Math.abs(orb.scale.x - target) > 0.001) orb.scale.setScalar(THREE.MathUtils.lerp(orb.scale.x, target, 0.2));
+        halo.scale.setScalar(twinkle);
+      }
     }
-    for (const mesh of shaders) mesh.material.uniforms.uTime.value = time;
+    if (hovered) {
+      screenOf(hovered, tmp);
+      tip.style.transform = `translate(${Math.round(tmp.x)}px, ${Math.round(tmp.y)}px) translate(-50%, calc(-100% - 16px))`;
+    }
   });
-  return stage;
+  return {
+    dispose() {
+      tip.remove();
+      stage.dispose();
+    },
+  };
+}
+
+// A subject's name as a small picture that always faces the viewer (no HTML to lay out while the orbits turn).
+function textSprite(text, color, height) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const size = 64;
+  const label = text.toUpperCase();
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  const redraw = () => {
+    const font = `600 ${size}px "JetBrains Mono", ui-monospace, Consolas, monospace`;
+    ctx.font = font;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '10px';
+    const width = Math.ceil(ctx.measureText(label).width) + 24;
+    canvas.width = width;
+    canvas.height = size * 1.6;
+    ctx.font = font; // resizing a canvas resets its settings
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '10px';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = color;
+    ctx.fillText(label, 12, canvas.height / 2);
+    texture.needsUpdate = true;
+    sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
+  };
+  redraw();
+  sprite.userData.redraw = redraw;
+  return sprite;
 }
 
 // A huge planet below the view whose sunlit rim shows as a glowing arc at the bottom of the hero:

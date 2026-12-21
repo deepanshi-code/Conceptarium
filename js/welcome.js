@@ -1,10 +1,11 @@
-// Welcome intro: a cursive "hello" writes itself in one continuous pen stroke, then opens into
-// "Welcome to Conceptarium". About four seconds in all. Plays each time the site is opened on the home page; #/hello replays it.
+// Welcome intro: stardust flies in and writes a cursive "hello" from left to right, inside a thin figure frame
+// like the ones on the home page, then bursts apart and opens into "Welcome to Conceptarium". About four seconds
+// in all. Plays each time the site is opened on the home page; #/hello replays it.
 // Skippable at any moment (button, Esc), and replaced by a still welcome card if the device asks for less motion.
 import { CATALOG, SUBJECTS } from './catalog.js';
 import { startTour } from './tour.js';
 
-// "hello" as one hand-drawn line (our own lettering), drawn from start to end by animating its dash offset.
+// "hello" as one hand-drawn line (our own lettering). It is never drawn as a line: the stardust settles along it.
 const HELLO = 'M 28 200 C 60 185, 105 130, 112 85 C 117 55, 92 48, 86 75 C 79 108, 76 160, 74 205 C 84 168, 100 142, 120 143 C 140 144, 136 178, 140 196 C 145 212, 165 206, 180 190 C 198 172, 214 150, 198 140 C 182 131, 165 155, 168 180 C 171 205, 200 212, 226 190 C 252 166, 276 112, 276 82 C 276 56, 253 56, 251 86 C 248 122, 246 176, 256 198 C 263 212, 282 206, 296 190 C 322 166, 346 112, 346 82 C 346 56, 323 56, 321 86 C 318 122, 316 176, 326 198 C 333 212, 352 206, 368 188 C 382 168, 398 142, 418 142 C 443 142, 448 176, 433 196 C 418 214, 386 206, 389 180 C 392 158, 421 140, 446 150 C 462 156, 476 152, 492 140';
 
 let active = null;
@@ -30,18 +31,19 @@ export function showWelcome() {
     <canvas class="welcome-sky" aria-hidden="true"></canvas>
     <div class="welcome-glow" aria-hidden="true"></div>
     <div class="welcome-stage" aria-hidden="true">
-      <svg class="welcome-word" viewBox="0 0 520 260">
-        <defs>
-          <linearGradient id="welcome-ink" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" class="ink-1"/><stop offset="0.5" class="ink-2"/><stop offset="1" class="ink-3"/>
-          </linearGradient>
-        </defs>
-        <path d="${HELLO}" data-word/>
-      </svg>
+      <svg class="welcome-word" viewBox="0 0 520 260"><path d="${HELLO}" data-word/></svg>
+      <div class="welcome-hud">
+        <i></i><i></i><i></i><i></i>
+        <span class="tl">Fig. 00</span>
+        <span class="tr">Hello · made of stardust</span>
+        <span class="bl"><b></b>Conceptarium</span>
+        <span class="br">${CATALOG.length} models · ${Object.keys(SUBJECTS).length} subjects</span>
+      </div>
     </div>
     <div class="welcome-final" data-final hidden>
       <div class="welcome-mark"><span class="welcome-ring"></span><span class="logo">✦</span></div>
-      <h1>Welcome to Concept<em>arium</em></h1>
+      <p class="welcome-label">A planetarium for engineering concepts</p>
+      <h1>Welcome to<br>Concept<em>arium.</em></h1>
       <p class="welcome-tag">${CATALOG.length} interactive 3D models across ${Object.keys(SUBJECTS).length} subjects. New here? A one-minute tour shows you around.</p>
       <div class="welcome-actions">
         <button class="btn welcome-start" type="button" data-tour>Take a quick tour →</button>
@@ -58,14 +60,15 @@ export function showWelcome() {
 
   const timers = [];
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-  const stopSky = reduce ? () => {} : startSky(el.querySelector('canvas'));
   const word = el.querySelector('[data-word]');
+  const sky = reduce ? { stop() {}, write() {}, burst() {} } : startSky(el.querySelector('canvas'), word);
   const stage = el.querySelector('.welcome-stage');
   const final = el.querySelector('[data-final]');
   const skip = el.querySelector('[data-skip]');
 
   function showFinal() {
     timers.forEach(clearTimeout);
+    sky.burst();
     stage.hidden = true;
     skip.hidden = true;
     final.hidden = false;
@@ -81,7 +84,7 @@ export function showWelcome() {
     document.body.classList.remove('welcome-open');
     window.dispatchEvent(new Event('welcome-closed')); // the home page builds its 3D skies now (see home.js)
     document.removeEventListener('keydown', onKey, true);
-    const done = () => { stopSky(); el.remove(); };
+    const done = () => { sky.stop(); el.remove(); };
     if (reduce) done();
     else setTimeout(done, 650);
     if (opener && opener !== document.body) opener.focus?.();
@@ -111,17 +114,18 @@ export function showWelcome() {
   }
   skip.focus();
 
-  // Write "hello" in one stroke, hold it a moment, then melt into the welcome screen.
-  const length = Math.ceil(word.getTotalLength());
-  word.style.strokeDasharray = `${length}`;
-  word.style.strokeDashoffset = `${length}`;
-  later(350, () => stage.classList.add('in'));
-  later(350 + 2600 + 700, () => stage.classList.add('out'));
-  later(350 + 2600 + 700 + 500, showFinal);
+  // The stardust writes "hello", holds it a moment, then bursts as the welcome screen takes over.
+  later(350, () => { stage.classList.add('in'); sky.write(); });
+  later(350 + WRITE_MS + 800, () => { stage.classList.add('out'); sky.burst(); });
+  later(350 + WRITE_MS + 800 + 500, showFinal);
 }
 
-// Slowly rising, twinkling stars behind the greeting.
-function startSky(canvas) {
+const WRITE_MS = 2500; // how long the word takes to appear
+const FLY_MS = 900; // how long one grain takes to reach its place
+
+// Slowly rising, twinkling stars behind the greeting, and the stardust that writes it: grains spread along the
+// "hello" path, each flying in from somewhere on the screen, the ones at the start of the word first.
+function startSky(canvas, path) {
   const ctx = canvas.getContext('2d');
   // Mostly white stars with a few lavender and aqua ones, like the home page sky.
   const colors = ['#ffffff', '#ffffff', '#ffffff', '#e0d7ff', '#c4b5fd', '#a5f3fc'];
@@ -159,6 +163,66 @@ function startSky(canvas) {
     x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 2.2, v: 0.004 + Math.random() * 0.012,
     c: colors[Math.floor(Math.random() * colors.length)], p: Math.random() * Math.PI * 2,
   }));
+  // The grains. Their places are kept in the lettering's own coordinates (a 520 × 260 box) and mapped to the
+  // screen each frame, so the word stays put if the window is resized.
+  const total = path.getTotalLength();
+  const grainCount = w < 700 ? 1500 : 2600;
+  const tints = ['#ffffff', '#ffffff', '#e0d7ff', '#c4b5fd'];
+  const spread = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
+  const grains = Array.from({ length: grainCount }, (_, i) => {
+    const along = i / grainCount;
+    const at = path.getPointAtLength(along * total);
+    const far = 0.5 + Math.random() * 0.6;
+    const dir = Math.random() * Math.PI * 2;
+    return {
+      x: at.x + spread() * 4.5, y: at.y + spread() * 4.5,
+      fromX: Math.cos(dir) * far, fromY: Math.sin(dir) * far, // start: this far from the word, as a share of the screen
+      delay: along * (WRITE_MS - FLY_MS) + Math.random() * 120,
+      r: 0.5 + Math.random() * 1.3, c: tints[Math.floor(Math.random() * tints.length)], p: Math.random() * Math.PI * 2,
+    };
+  });
+  let box = path.ownerSVGElement.getBoundingClientRect();
+  const rebox = () => { box = path.ownerSVGElement.getBoundingClientRect(); };
+  addEventListener('resize', rebox);
+  let wroteAt = 0;
+  let burstAt = 0;
+  const drawGrains = (t) => {
+    if (!wroteAt) return;
+    const sx = box.width / 520;
+    const gone = burstAt ? Math.min(1, (t - burstAt) / 520) : 0;
+    if (gone >= 1) return;
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const g of grains) {
+      const k = Math.min(1, (t - wroteAt - g.delay) / FLY_MS);
+      if (k <= 0) continue;
+      const e = 1 - (1 - k) ** 3;
+      const tx = box.left + g.x * sx;
+      const ty = box.top + g.y * sx;
+      // On the way in a grain curls round its place; once there it only shimmers.
+      const curl = (1 - e) * 46;
+      let x = tx + (g.fromX * w) * (1 - e) + Math.cos(g.p + k * 5) * curl;
+      let y = ty + (g.fromY * h) * (1 - e) + Math.sin(g.p + k * 5) * curl;
+      if (gone) { // the burst: straight out from the middle of the word, faster and faster
+        const push = gone * gone * (260 + 240 * Math.sin(g.p) ** 2);
+        const d = Math.hypot(tx - cx, ty - cy) || 1;
+        x += ((tx - cx) / d) * push + Math.cos(g.p) * push * 0.35;
+        y += ((ty - cy) / d) * push + Math.sin(g.p) * push * 0.35;
+      }
+      ctx.globalAlpha = Math.min(1, k * 2.5) * (0.7 + 0.3 * Math.sin(t / 260 + g.p)) * (1 - gone);
+      const size = g.r * (5.5 + (1 - e) * 7);
+      ctx.drawImage(sprites[g.c], x - size / 2, y - size / 2, size, size);
+    }
+    // A bright point at the head of the writing.
+    const head = (t - wroteAt) / (WRITE_MS - FLY_MS * 0.4);
+    if (head < 1 && !burstAt) {
+      const at = path.getPointAtLength(Math.max(0, head) * total);
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(sprites['#ffffff'], box.left + at.x * sx - 22, box.top + at.y * sx - 22, 44, 44);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  };
   const frame = (t) => {
     ctx.clearRect(0, 0, w, h);
     for (const d of dots) {
@@ -168,8 +232,14 @@ function startSky(canvas) {
       const size = d.r * 7;
       ctx.drawImage(sprites[d.c], d.x * w - size / 2, d.y * h - size / 2, size, size);
     }
+    ctx.globalAlpha = 1;
+    drawGrains(t);
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
-  return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); };
+  return {
+    write() { rebox(); wroteAt = performance.now(); },
+    burst() { if (wroteAt && !burstAt) burstAt = performance.now(); },
+    stop() { cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('resize', rebox); },
+  };
 }

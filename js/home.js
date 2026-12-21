@@ -1,26 +1,74 @@
-// Home page, in three sections:
-//  1. Hero: centred headline over the northern lights, with a 3D planet horizon that rises as you scroll.
-//  2. The concept sky: constellations of concepts; click a star to open it.
-//  3. All concepts: searchable, filterable cards that tilt in 3D.
+// Home page, in four sections:
+//  1. Hero: a centred headline over the nebula, above a slowly turning whirlpool of stardust.
+//  2. The scroll story: as you scroll, the stardust regroups into one concept after another (js/stardust.js),
+//     each with a short caption and a link to its model, then scatters into a field of stars that stays behind
+//     the rest of the page.
+//  3. The concept sky: constellations of concepts; click a star to open it.
+//  4. All concepts: searchable, filterable cards that tilt in 3D.
+//  5. Good to know (a short FAQ), a closing call to action and the footer.
 import { CATALOG, SUBJECTS } from './catalog.js';
 import { buildSky } from './sky.js';
+import { buildStardust } from './stardust.js';
+import { reduceMotion, scrollBehavior } from './motion.js';
 import { progressFor, summary, resetProgress } from './progress.js';
 import { COURSES } from './courses.js';
 import { hasPractice } from './practice/paths.js';
-import { scrollBehavior } from './motion.js';
 import { startTour } from './tour.js';
 import { openAsk } from './ask.js';
+import { REPO_URL } from './share.js';
 
 const TRY = ['sections', 'sorting', 'waves', 'structures/tree'];
+// The scroll story: the concept each stardust shape stands for, and which side of the screen the shape takes.
+const STORY = [
+  // `word` is the giant outlined name behind the shape, in two halves that part to leave the shape room;
+  // `gap` is how far each half stands from the shape's centre (in % of the screen height: the shapes scale with it),
+  // `size` the letters' height (in % of the screen width) and `scale` the shape's own size. Wide shapes are drawn a
+  // little smaller, with smaller letters, so the whole word stays on screen.
+  { path: 'orbitals', shape: 'atom', side: -1, word: ['At', 'om'], gap: 27, size: 6.4, scale: 0.8 },
+  { path: 'dna', shape: 'dna', side: 1, word: ['D', 'NA'], gap: 15, size: 8.6, scale: 0.8 },
+  { path: 'waves', shape: 'waves', side: -1, word: ['Wa', 'ves'], gap: 28, size: 6, scale: 0.68 },
+  { path: 'structures/tree', shape: 'tree', side: 1, word: ['Tr', 'ees'], gap: 26, size: 6, scale: 0.7 },
+  { path: 'truss', shape: 'truss', side: -1, word: ['Tr', 'uss'], gap: 31, size: 6, scale: 0.68 },
+];
+// Small line drawings set inside the hero headline.
+const ICON_ATOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>';
+const ICON_ORBIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/><path d="M5 19 19 5"/></svg>';
+const FAQ = [
+  ['Is it free?', 'Yes. Every model, practice problem and quiz is free, and there is no sign-up.'],
+  ['Does it work offline?', 'Yes, once installed. Use <b>Install app</b> in the top bar; the concepts you have opened stay available without a connection.'],
+  ['Where is my progress kept?', 'Only in this browser, on this device. Nothing is sent to a server, so clearing the browser data clears it.'],
+  ['How long does one concept take?', 'About five minutes: explore the 3D model, try a practice problem, then answer a two-question check.'],
+];
+const GLYPHS = '01<>/\\[]{}=+*#·:';
+
+/** Shows an element's text as shifting symbols that settle into the real text, left to right. */
+function scramble(el) {
+  const text = el.dataset.text ?? (el.dataset.text = el.textContent);
+  if (reduceMotion.matches) return;
+  const start = performance.now();
+  const tick = (now) => {
+    const done = Math.min(1, (now - start) / 650);
+    const fixed = Math.floor(done * text.length);
+    let out = text.slice(0, fixed);
+    for (let i = fixed; i < text.length; i++) out += text[i] === ' ' ? ' ' : GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+    el.textContent = out;
+    if (done < 1 && el.isConnected) requestAnimationFrame(tick);
+    else el.textContent = text;
+  };
+  requestAnimationFrame(tick);
+}
 
 export function mountHome(root) {
   const tryChips = TRY.map((path) => CATALOG.find((c) => c.path === path)).filter(Boolean);
+  const story = STORY.map((s) => ({ ...s, concept: CATALOG.find((c) => c.path === s.path) })).filter((s) => s.concept);
+  const two = (n) => String(n).padStart(2, '0');
   root.innerHTML = `
+    <div class="stardust" data-stardust aria-hidden="true"></div>
+    <div class="voyage">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow blur-in" style="--d:0s">A planetarium for engineering concepts</p>
-        <h1 class="blur-in" style="--d:0.1s">See the concepts you were told to imagine.</h1>
-        <p class="hero-sub blur-in" style="--d:0.3s">${CATALOG.length} interactive 3D models across ${Object.keys(SUBJECTS).length} subjects. Move them, change the numbers, and watch the theory happen.</p>
+        <h1 class="blur-in" style="--d:0.1s">See the concepts <span class="h-icon" aria-hidden="true">${ICON_ATOM}</span><br>you were told <span class="h-icon round" aria-hidden="true">${ICON_ORBIT}</span> to imagine.</h1>
+        <p class="hero-sub blur-in" style="--d:0.3s">${CATALOG.length} interactive 3D models across ${Object.keys(SUBJECTS).length} subjects.<br>Move them, change the numbers, and watch the theory happen.</p>
         <form class="search-bar blur-in" style="--d:0.45s" data-hero-search>
           <span class="search-icon" aria-hidden="true">⌕</span>
           <input type="search" placeholder="Search a concept: projection, AVL, Fourier…" aria-label="Search concepts" data-hero-input>
@@ -37,12 +85,47 @@ export function mountHome(root) {
         <button type="button" data-hero-tour>Take the tour</button>
         <button type="button" data-hero-ask>Ask a question</button>
       </nav>
+      <a class="scroll-cue blur-in" style="--d:0.9s" href="#voyage" data-scroll="#voyage">Scroll <span aria-hidden="true">↓</span></a>
     </section>
 
+    <section class="story" id="voyage" aria-label="A few of the concepts, one per screen">
+      <nav class="story-rail" aria-label="Story screens">
+        ${story.map((s, i) => `<button type="button" data-rail="${i}" aria-label="${s.concept.title}"><span>${two(i + 1)}</span></button>`).join('')}
+      </nav>
+      ${story.map((s, i) => {
+        const c = s.concept;
+        const subject = SUBJECTS[c.subject];
+        const inSubject = CATALOG.filter((x) => x.subject === c.subject).length;
+        return `
+      <article class="story-step ${s.side < 0 ? 'text-right' : 'text-left'}" style="--c:${subject.color}" data-step>
+        <span class="story-word" style="--gap:${s.gap}vh; --size:${s.size}vw" aria-hidden="true"><b>${s.word[0]}</b><b>${s.word[1]}</b></span>
+        <div class="story-hud" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+          <span class="tl">Fig. ${two(i + 1)}</span>
+          <span class="tr">${s.word.join('')} · made of stardust</span>
+          <span class="bl"><b></b>${subject.name}</span>
+          <span class="br">#/${c.path}</span>
+        </div>
+        <div class="story-card">
+          <p class="story-tag"><span data-scramble>${two(i + 1)} / ${two(story.length)} · ${subject.name}</span></p>
+          <h2>${c.title}</h2>
+          <p class="story-idea">${c.idea ?? c.blurb}</p>
+          ${c.steps?.length ? `<ol class="story-try">${c.steps.slice(0, 2).map((t, k) => `<li><b>${k + 1}</b><span>${t}</span></li>`).join('')}</ol>` : ''}
+          <p class="story-meta">${inSubject} ${inSubject === 1 ? 'model' : 'models'} in ${subject.name}${c.real ? ` · Used in: ${c.real}` : ''}</p>
+          <div class="story-actions">
+            <a class="btn" href="#/${c.path}">Open the 3D model →</a>
+            <a class="story-skip" href="#catalog" data-scroll="#catalog">Skip to all concepts ↓</a>
+          </div>
+        </div>
+      </article>`;
+      }).join('')}
+    </section>
+    </div>
+
     <section class="sky-section" id="sky">
-      <div class="section-head centered reveal">
-        <span class="pill-tag"><span class="dot"></span>The concept sky</span>
-        <h2>Every subject is a <em>constellation</em></h2>
+      <div class="section-head ruled reveal">
+        <p class="rule-label"><b>01</b>The concept sky</p>
+        <h2>Every subject is a <em>constellation.</em></h2>
         <p>Hover a star to see its name, click to open it. Drag to look around.</p>
       </div>
       <p class="sr-only">The concept sky is a visual map of the same concepts listed below.</p>
@@ -50,9 +133,9 @@ export function mountHome(root) {
     </section>
 
     <section class="catalog" id="catalog">
-      <div class="section-head centered reveal">
-        <span class="pill-tag"><span class="dot"></span>All concepts</span>
-        <h2>Pick a concept. <em>Learn it by moving it.</em></h2>
+      <div class="section-head ruled reveal">
+        <p class="rule-label"><b>02</b>All concepts</p>
+        <h2>Pick a concept.<br><em>Learn it by moving it.</em></h2>
         <ol class="how-steps">
           <li><b>1</b> Pick a concept below</li>
           <li><b>2</b> <span>Explore</span>: play with the 3D model</li>
@@ -76,6 +159,34 @@ export function mountHome(root) {
       <div data-cards></div>
       <p class="empty" data-empty hidden>No concept matches that search yet.</p>
     </section>
+
+    <section class="faq" id="faq">
+      <div class="section-head ruled reveal">
+        <p class="rule-label"><b>03</b>Good to know</p>
+        <h2>Short answers, <em>before you start.</em></h2>
+      </div>
+      <div class="faq-list reveal">
+        ${FAQ.map(([q, a], i) => `<details${i === 0 ? ' open' : ''}><summary>${q}</summary><p>${a}</p></details>`).join('')}
+      </div>
+    </section>
+
+    <section class="closing">
+      <h2 class="reveal">Stop imagining.<br><em>Start moving it.</em></h2>
+      <p class="reveal">Pick any concept and you are inside a 3D model in one click.</p>
+      <div class="closing-actions reveal">
+        <button class="btn big" type="button" data-surprise>Surprise me →</button>
+        <button class="btn big ghost" type="button" data-closing-tour>Take the tour</button>
+      </div>
+    </section>
+
+    <footer class="home-foot">
+      <span>✦ Conceptarium · for B.Tech and BCA students</span>
+      <nav aria-label="Footer">
+        <a href="#sky" data-scroll="#sky">Concept sky</a>
+        <a href="#catalog" data-scroll="#catalog">All concepts</a>
+        <a href="${REPO_URL}" target="_blank" rel="noopener">Source on GitHub</a>
+      </nav>
+    </footer>
   `;
 
   const $ = (sel) => root.querySelector(sel);
@@ -92,8 +203,9 @@ export function mountHome(root) {
     return `
         <a class="card reveal" href="#/${c.path}" style="--c:${s.color}; --d:${(i % 4) * 0.06}s">
           <div class="card-top">
-            <span class="card-icon" aria-hidden="true">${c.icon}</span>
+            <span class="card-no" aria-hidden="true">Fig. ${two(CATALOG.indexOf(c) + 1)}</span>
             ${showSubject ? `<small>${s.name}</small>` : ''}
+            <span class="card-icon" aria-hidden="true">${c.icon}</span>
           </div>
           <h4 class="card-title">${c.title}</h4>
           <p>${c.idea ?? c.blurb}</p>
@@ -130,6 +242,24 @@ export function mountHome(root) {
     }
   }, { root, threshold: 0.12 });
   root.querySelectorAll('.reveal').forEach((el) => revealer.observe(el));
+  // Each story caption fades in, and its tag "decodes", when its screen arrives.
+  const storyWatch = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add('in');
+      scramble(entry.target.querySelector('[data-scramble]'));
+      storyWatch.unobserve(entry.target);
+    }
+  }, { root, threshold: 0.5 });
+  root.querySelectorAll('[data-step]').forEach((el) => storyWatch.observe(el));
+  // The rail at the side marks the screen you are on; its marks jump to a screen.
+  const stepEls = [...root.querySelectorAll('[data-step]')];
+  const railBtns = [...root.querySelectorAll('[data-rail]')];
+  const railWatch = new IntersectionObserver((entries) => {
+    for (const entry of entries) railBtns[stepEls.indexOf(entry.target)]?.classList.toggle('on', entry.isIntersecting);
+  }, { root, threshold: 0.55 });
+  stepEls.forEach((el) => railWatch.observe(el));
+  railBtns.forEach((btn, i) => btn.addEventListener('click', () => stepEls[i].scrollIntoView({ behavior: scrollBehavior() })));
 
   $('[data-course]').addEventListener('change', (e) => { state.course = e.target.value; renderCards(); });
   $('[data-practice]').addEventListener('change', (e) => { state.practice = e.target.checked; renderCards(); });
@@ -149,11 +279,45 @@ export function mountHome(root) {
     $('#catalog').scrollIntoView({ behavior: scrollBehavior() });
   });
   $('[data-hero-tour]').addEventListener('click', () => startTour());
+  $('[data-closing-tour]').addEventListener('click', () => startTour());
+  $('[data-surprise]').addEventListener('click', () => { location.hash = `#/${CATALOG[Math.floor(Math.random() * CATALOG.length)].path}`; });
   $('[data-hero-ask]').addEventListener('click', () => openAsk());
   root.querySelectorAll('[data-scroll]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     $(a.dataset.scroll).scrollIntoView({ behavior: scrollBehavior() });
   }));
+
+  // One gesture, one screen. Through the hero and the story a turn of the mouse wheel (or a trackpad flick) moves
+  // exactly one screen instead of scrolling freely; touch swipes get the same from CSS scroll snapping. Past the
+  // story (the sky and the catalog) the page scrolls normally.
+  const pages = () => {
+    const top = root.getBoundingClientRect().top;
+    const at = (el) => Math.round(el.getBoundingClientRect().top - top + root.scrollTop);
+    // The sky section stops below the top bar (#app's scroll-padding); the full-screen steps stop at the very top.
+    const pad = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+    return [0, ...[...root.querySelectorAll('[data-step]')].map(at), Math.round(at($('#sky')) - pad)];
+  };
+  let pagedAt = 0;
+  let lastWheel = 0;
+  const onWheel = (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return; // pinch-zoom or a sideways scroll
+    const stops = pages();
+    const end = stops[stops.length - 1];
+    const y = root.scrollTop;
+    const down = e.deltaY > 0;
+    if (y > end + 4 || (y >= end - 4 && down)) return; // in the free-scrolling part of the page
+    e.preventDefault();
+    const now = performance.now();
+    // One flick sends a long tail of wheel events: they all belong to the page turn already under way.
+    const sameGesture = now - lastWheel < 160 && now - pagedAt < 1600;
+    lastWheel = now;
+    if (sameGesture || now - pagedAt < 900) return;
+    const target = down ? stops.find((s) => s > y + 8) : [...stops].reverse().find((s) => s < y - 8);
+    if (target === undefined) return;
+    pagedAt = now;
+    root.scrollTo({ top: target, behavior: scrollBehavior() });
+  };
+  root.addEventListener('wheel', onWheel, { passive: false });
 
   // The floating top bar docks to the top edge as a solid strip once the hero has scrolled away, so cards
   // never show through it. #app is the scroll container here, not the window.
@@ -207,9 +371,21 @@ export function mountHome(root) {
   // that would make "hello" stutter, so it is built once the intro closes. (The hero itself sits on the generated
   // nebula backdrop, js/nebula.js, which needs no 3D scene.)
   let map = null;
+  let dust = null;
   let gone = false;
   const build = () => {
     if (gone || map) return;
+    // Each stardust shape is fully formed when its caption is in the middle of the screen (the galaxy: at the top).
+    const steps = [...root.querySelectorAll('[data-step]')];
+    const top = () => root.getBoundingClientRect().top;
+    dust = buildStardust($('[data-stardust]'), {
+      scrollEl: root,
+      scenes: [{ shape: 'vortex', color: '#f0a9c2', side: 0, scale: 1.25, lift: -0.35, liftNarrow: -0.9, spin: true, tilt: 1.02 }, ...story.map((s) => ({ shape: s.shape, color: SUBJECTS[s.concept.subject].color, side: s.side, scale: s.scale }))],
+      stops: () => [0, ...steps.map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.max(1, r.top - top() + root.scrollTop + (r.height - root.clientHeight) / 2);
+      })],
+    });
     map = buildSky($('[data-map]'), { mode: 'map' });
   };
   if (document.body.classList.contains('welcome-open')) window.addEventListener('welcome-closed', build, { once: true });
@@ -218,7 +394,11 @@ export function mountHome(root) {
     gone = true;
     window.removeEventListener('welcome-closed', build);
     revealer.disconnect();
+    storyWatch.disconnect();
+    railWatch.disconnect();
+    dust?.dispose();
     root.removeEventListener('scroll', onScroll);
+    root.removeEventListener('wheel', onWheel);
     barSize.disconnect();
     root.style.removeProperty('--home-bar-h');
     document.body.classList.remove('scrolled');
