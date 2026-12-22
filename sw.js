@@ -7,7 +7,7 @@
 //   • Google Fonts: the saved copy straight away, refreshed in the background.
 // Bump VERSION on every deploy (and whenever the list below changes): a new VERSION makes browsers install a fresh
 // copy and delete the old caches on activation. tests/routes.test.mjs checks that every file listed here exists.
-const VERSION = 'v13';
+const VERSION = 'v14';
 const CACHE = `conceptarium-${VERSION}`;
 
 // The home page and everything it needs, saved at install so the app opens offline right away. This includes the

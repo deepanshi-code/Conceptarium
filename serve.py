@@ -25,6 +25,9 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    # A page load asks for about fifty module files at once. The default waiting line of 5 connections overflows
+    # on Windows, and the browser then gets "connection refused" for some of them and the page stays blank.
+    request_queue_size = 128
 
 
 if __name__ == "__main__":

@@ -16,14 +16,18 @@ export const COLORS = {
 const registry = new WeakMap();
 export const stageFor = (container) => registry.get(container);
 
-// maxPixelRatio caps the render resolution (soft backdrops don't need retina pixels); maxFps caps the frame rate;
+// maxPixelRatio caps the render resolution (soft backdrops don't need retina pixels); maxFps caps the frame rate
+// (without it, a stage draws at most about 60 to 72 times a second, however fast the screen is);
 // staticLabels: the labels only move with the camera, so they are re-laid-out only when the camera moves.
 export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLength = 3.5, axes = true, grid = true, maxPixelRatio = 1.75, maxFps = 0, staticLabels = false } = {}) {
   // Transparent canvas: the page's aurora shows behind every 3D scene.
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
   // Start sharp; the frame loop steps the resolution down if this machine can't keep up (see below).
-  let pixelRatio = Math.min(window.devicePixelRatio, maxPixelRatio);
+  // Phones have three device pixels per CSS pixel; drawing a smoothed 3D scene at more than 1.5 of them costs their
+  // graphics chip a great deal and cannot be told apart at arm's length.
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  let pixelRatio = Math.min(window.devicePixelRatio, coarse ? Math.min(maxPixelRatio, 1.5) : maxPixelRatio);
   renderer.setPixelRatio(pixelRatio);
   renderer.localClippingEnabled = true; // per-material clipping planes, used to cut solids open
   container.appendChild(renderer.domElement);
@@ -145,7 +149,10 @@ export function createStage(container, { cameraPosition = [4, 3.5, 5], axisLengt
   let sinceFrame = 0;
   let lastLabelKey = '';
   let warmed = false;
-  const minFrame = maxFps ? 1 / maxFps - 0.002 : 0;
+  // Fast screens (120, 144, 240 Hz) ask for a frame far more often than a model needs: drawing every one of them
+  // keeps the processor and the graphics chip busy for nothing and makes the rest of the page stutter. 12 ms lets
+  // every frame through at 60 Hz and every second one at 120 and 144 Hz (60 and 72 frames a second).
+  const minFrame = maxFps ? 1 / maxFps - 0.002 : 0.012;
   renderer.setAnimationLoop(() => {
     // Nothing to draw while scrolled away, in a background tab, or under the full-screen welcome intro.
     if (!onScreen || document.hidden || document.body.classList.contains('welcome-open')) {

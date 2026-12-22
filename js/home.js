@@ -201,7 +201,7 @@ export function mountHome(root) {
     const p = progressFor(c.path);
     const badge = p.quiz && p.quiz === p.quizTotal ? '<span class="card-badge gold">★ Mastered</span>' : p.visited ? '<span class="card-badge">✓ Explored</span>' : '';
     return `
-        <a class="card reveal" href="#/${c.path}" style="--c:${s.color}; --d:${(i % 4) * 0.06}s">
+        <a class="card" href="#/${c.path}" style="--c:${s.color}">
           <div class="card-top">
             <span class="card-no" aria-hidden="true">Fig. ${two(CATALOG.indexOf(c) + 1)}</span>
             ${showSubject ? `<small>${s.name}</small>` : ''}
@@ -212,7 +212,12 @@ export function mountHome(root) {
           <div class="card-foot"><span class="go">Explore →</span>${hasPractice(c.path) ? '<span class="card-badge practice">✎ Practice</span>' : ''}${badge}</div>
         </a>`;
   };
+  let listed = false;
   function renderCards() {
+    // Only the first listing fades up as it scrolls into view. The answer to a search or a filter shows at once:
+    // it may sit above the part of the page on screen, where a fade waiting to be scrolled to would never start.
+    const fade = listed ? '' : ' reveal';
+    listed = true;
     const q = state.query.trim().toLowerCase();
     const list = CATALOG.filter((c) => (!state.subject || c.subject === state.subject)
       && (!state.course || COURSES[state.course].includes(c.path))
@@ -223,24 +228,27 @@ export function mountHome(root) {
       ? Object.entries(SUBJECTS).map(([key, s]) => {
         const members = list.filter((c) => c.subject === key);
         return `
-          <section class="subject-group" style="--c:${s.color}">
+          <section class="subject-group${fade}" style="--c:${s.color}">
             <h3 class="subject-head">${s.name} <span>${members.length}</span></h3>
             <div class="cards">${members.map((c, i) => cardHtml(c, i, false)).join('')}</div>
           </section>`;
       }).join('')
-      : `<div class="cards">${list.map(cardHtml).join('')}</div>`;
+      : `<div class="cards${fade}">${list.map(cardHtml).join('')}</div>`;
     $('[data-empty]').hidden = list.length > 0;
     root.querySelectorAll('[data-cards] .reveal').forEach((el) => revealer.observe(el));
   }
 
-  // Sections and cards blur-and-fade in the first time they scroll into view.
+  // Sections fade up the first time they scroll into view. The cards come in a subject at a time, not one by one:
+  // sixty separate fades running while the catalog scrolls kept the page busy restyling them on every frame.
+  // (A whole subject can be taller than a phone's screen, so "in view" means its top edge has come a little way
+  // up from the bottom, not that some share of it is showing.)
   const revealer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       entry.target.classList.add('in');
       revealer.unobserve(entry.target);
     }
-  }, { root, threshold: 0.12 });
+  }, { root, threshold: 0, rootMargin: '0px 0px -8% 0px' });
   root.querySelectorAll('.reveal').forEach((el) => revealer.observe(el));
   // Each story caption fades in, and its tag "decodes", when its screen arrives.
   const storyWatch = new IntersectionObserver((entries) => {

@@ -17,7 +17,7 @@ export function buildSky(container, { mode = 'map', scrollEl = null } = {}) {
   // On touch screens a finger on the sky must scroll the page, not turn the sky (it fills the screen's width, so
   // turning it would trap the scroll); a tap still opens a star.
   const touch = window.matchMedia('(pointer: coarse)').matches;
-  const stage = createStage(container, { cameraPosition: [0, 1.2, CAMERA_DIST], axes: false, grid: false, maxPixelRatio: mode === 'hero' ? 1 : (touch ? 1.5 : 2), maxFps: mode === 'hero' ? 30 : 0, staticLabels: mode !== 'hero' });
+  const stage = createStage(container, { cameraPosition: [0, 1.2, CAMERA_DIST], axes: false, grid: false, maxPixelRatio: mode === 'hero' ? 1 : (touch ? 1.5 : 2), maxFps: mode === 'hero' || touch ? 30 : 0, staticLabels: mode !== 'hero' });
   const { controls, scene: root } = stage;
   controls.target.set(0, 0.6, 0);
   controls.enableZoom = false;

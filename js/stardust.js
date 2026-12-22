@@ -277,9 +277,10 @@ export function buildStardust(layer, { scrollEl, scenes, stops }) {
     return null;
   }
   const narrow = () => layer.clientWidth < 820;
-  // Phones and tablets get a lighter layer: fewer points, fewer pixels, half the frame rate, and no drawing at all
-  // once the dust has settled into the still backdrop behind the catalog. Their GPUs share memory with the page,
-  // so a full-screen layer redrawn 60 times a second makes scrolling the rest of the page stutter.
+  // Phones and tablets get a lighter layer: fewer points, fewer pixels and half the frame rate while it idles.
+  // Their GPUs share memory with the page, so a full-screen layer redrawn 60 times a second makes scrolling the
+  // rest of the page stutter. (On every screen, drawing stops once the dust has settled into the still backdrop
+  // behind the catalog.)
   const lite = narrow() || window.matchMedia('(pointer: coarse)').matches;
   const count = lite ? 4500 : 15000;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 1.5));
@@ -369,7 +370,11 @@ export function buildStardust(layer, { scrollEl, scenes, stops }) {
 
   const draw = (now) => {
     raf = 0;
-    if (lite && now - last < 30) { raf = requestAnimationFrame(draw); return; } // about 30 frames a second
+    // Frame rate: never more than a 60 Hz screen would ask for (a 144 Hz laptop screen would otherwise redraw this
+    // full-screen layer 144 times a second). Phones drop to about 30 while the dust only shimmers in place, and
+    // run at the full rate while it is re-forming, which is when the eye follows it.
+    const moving = Math.abs(target.i + target.t - shown) > 0.002;
+    if (now - last < (lite && !moving ? 30 : 12)) { raf = requestAnimationFrame(draw); return; }
     const dt = Math.min(0.07, (now - last) / 1000 || 0);
     last = now;
     const calm = reduceMotion.matches ? 0 : 1;
@@ -397,7 +402,7 @@ export function buildStardust(layer, { scrollEl, scenes, stops }) {
     uniforms.uAlpha.value = i === all.length - 2 ? 1 - e * (lite ? 0.8 : 0.5) : 1; // fainter on small screens, where it sits right behind the text
 
     renderer.render(scene, camera);
-    const settled = lite && shown === goal && goal >= all.length - 1; // the still backdrop: nothing left to animate
+    const settled = shown === goal && goal >= all.length - 1; // the still backdrop behind the catalog: nothing left to animate
     if (running && !settled && (calm || shown !== goal)) raf = requestAnimationFrame(draw);
   };
   const kick = () => { if (running && !raf) { last = performance.now(); raf = requestAnimationFrame(draw); } };
