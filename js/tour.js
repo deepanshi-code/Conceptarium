@@ -3,13 +3,15 @@
 // toolbar and the Explore / Practice / Quiz tabs. Esc skips; ← → move between steps.
 import { scrollBehavior } from './motion.js';
 
+const TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
 const STEPS = [
   { route: '', sel: '.hero .search-bar', title: 'Search any concept', text: 'Type a topic you are studying, like <b>beams</b>, <b>AVL tree</b> or <b>Fourier</b>, and press Explore.' },
-  { route: '', sel: '.sky-frame', title: 'The concept sky', text: 'Every subject is a constellation of stars. Hover a star to see its name, click it to open that concept.' },
+  { route: '', sel: '.sky-frame', title: 'The concept sky', text: TOUCH ? 'Every subject is a constellation of stars. Tap a star to see its name, tap it again to open that concept.' : 'Every subject is a constellation of stars. Hover a star to see its name, click it to open that concept.' },
   { route: '', sel: '.catalog-tools', title: 'Filter the list', text: 'Narrow the concepts by subject or by your course, or show only the ones with practice problems.' },
   { route: '', sel: '[data-cards] .card', title: 'One card, one concept', text: 'Each card gives the idea in one line. Badges show what you have explored ✓ and mastered ★.' },
   { route: '', sel: '[data-ask-open]', title: 'Ask a question', text: 'Stuck? Ask in plain words. Answers come from the lessons, quiz explanations and worked examples.' },
-  { route: 'beam', sel: '.viewport', title: 'This is the 3D model', text: 'Drag empty space to rotate, scroll to zoom. Here, drag the <b>red load arrow</b> and watch the bending moment follow it.' },
+  { route: 'beam', sel: '.viewport', title: 'This is the 3D model', text: TOUCH ? 'Drag empty space to rotate, pinch to zoom. Here, drag the <b>red load arrow</b> and watch the bending moment follow it.' : 'Drag empty space to rotate, scroll to zoom. Here, drag the <b>red load arrow</b> and watch the bending moment follow it.' },
   { route: 'beam', sel: '.view-tools', title: 'Model tools', text: 'Reset the camera, go full screen, save a picture, or copy a link that opens exactly this setup.' },
   { route: 'beam', sel: '.panel-tabs', title: 'Explore, Practice, Quiz', text: 'Every concept has <b>Explore</b> and <b>Quiz</b> tabs, and most also have <b>Practice</b>. Start in Explore: move the controls and read the results.' },
   { route: 'beam', sel: '.panel-tabs [data-show="practice"]', title: 'Practice like the exam', text: 'A fresh numerical problem each time, with a step-by-step solution and a button that loads it into the model.' },
@@ -104,7 +106,11 @@ async function go(i) {
   state.el = el;
   // Home-page pieces fade in as they scroll into view; show this one now so the spotlight isn't empty.
   for (const r of [el.closest('.reveal'), ...el.querySelectorAll('.reveal')]) r?.classList.add('in');
-  el.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+  // A far-away step is jumped to, not glided to: a smooth scroll across several screens of moving 3D is slow on a
+  // phone, and anything that interrupts it would leave the spotlight on a part of the page that is not on screen.
+  const r = el.getBoundingClientRect();
+  const far = r.bottom < -innerHeight || r.top > innerHeight * 2;
+  el.scrollIntoView({ block: 'center', behavior: far ? 'auto' : scrollBehavior() });
   // A long smooth scroll, or a card still sliding in, can move the element after the first placement.
   setTimeout(place, 900);
   setTimeout(place, 1600);

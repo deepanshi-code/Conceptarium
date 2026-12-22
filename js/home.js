@@ -325,10 +325,13 @@ export function mountHome(root) {
   // is up and the page has stopped, glide to the next screen in the direction of travel.
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   let touching = false;
+  let swiped = false; // only a finger's own scroll is settled: links, the rail and the guided tour scroll where they mean to
   let swipeFrom = 0;
   let settleTimer = 0;
   const settle = () => {
-    if (touching) return;
+    if (touching || !swiped) return;
+    swiped = false;
+    if (document.body.classList.contains('touring')) return;
     const stops = pages();
     const y = root.scrollTop;
     if (y >= stops[stops.length - 1] - 2) return; // the free-scrolling part of the page
@@ -342,7 +345,7 @@ export function mountHome(root) {
     if (Math.abs(target - y) > 2) root.scrollTo({ top: target, behavior: scrollBehavior() });
   };
   const settleSoon = () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 140); };
-  const onTouchStart = () => { touching = true; clearTimeout(settleTimer); swipeFrom = root.scrollTop; };
+  const onTouchStart = () => { touching = true; swiped = true; clearTimeout(settleTimer); swipeFrom = root.scrollTop; };
   const onTouchEnd = (e) => { touching = e.touches.length > 0; settleSoon(); };
   if (coarse) {
     root.addEventListener('touchstart', onTouchStart, { passive: true });

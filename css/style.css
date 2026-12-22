@@ -1447,3 +1447,5 @@ body.in-concept .nav-btn { font-family: var(--font-mono); letter-spacing: 0.1em;
 }
 /* On touch screens home.js brings each swipe to rest on a whole story screen itself (see "Touch:" there). */
 @media (pointer: coarse) { #app.home-view { scroll-snap-type: none; } }
+/* The guided tour scrolls to each stop itself; nothing may pull the page elsewhere meanwhile. */
+body.touring #app.home-view { scroll-snap-type: none; }
