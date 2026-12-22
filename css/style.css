@@ -1216,10 +1216,13 @@ body.welcome-open { overflow: hidden; }
 
 /* --- Guided tour: dim the page, spotlight one element, explain it in a card ------------------------------- */
 .gt { position: fixed; inset: 0; z-index: 150; }
-.gt-block { position: absolute; inset: 0; } /* catches clicks so the page doesn't change under the tour */
+/* Catches clicks so the page doesn't change under the tour, and dims it: one flat layer with a hole cut for the
+   spotlight (tour.js sets the clip-path). The dimming used to be a 9999px shadow around the spotlight, which a
+   phone has to repaint over a huge area on every frame the spotlight moves; that froze the tour on phones. */
+.gt-block { position: absolute; inset: 0; background: rgba(2, 3, 8, 0.82); }
 .gt-spot {
-  position: fixed; border-radius: 16px; pointer-events: none;
-  box-shadow: 0 0 0 3px #fff, 0 0 0 9999px rgba(2, 3, 8, 0.82), 0 0 40px 6px rgba(240, 169, 194, 0.3);
+  position: fixed; border-radius: 8px; pointer-events: none;
+  box-shadow: 0 0 0 3px #fff, 0 0 30px 4px rgba(240, 169, 194, 0.3);
   transition: top 0.4s cubic-bezier(0.3, 0.9, 0.3, 1), left 0.4s cubic-bezier(0.3, 0.9, 0.3, 1), width 0.4s cubic-bezier(0.3, 0.9, 0.3, 1), height 0.4s cubic-bezier(0.3, 0.9, 0.3, 1);
 }
 .gt-card {
@@ -1449,3 +1452,5 @@ body.in-concept .nav-btn { font-family: var(--font-mono); letter-spacing: 0.1em;
 @media (pointer: coarse) { #app.home-view { scroll-snap-type: none; } }
 /* The guided tour scrolls to each stop itself; nothing may pull the page elsewhere meanwhile. */
 body.touring #app.home-view { scroll-snap-type: none; }
+/* On touch screens the tour's spotlight and card jump to their new place instead of sliding there. */
+@media (pointer: coarse) { .gt-spot, .gt-card { transition: opacity 0.2s; } }

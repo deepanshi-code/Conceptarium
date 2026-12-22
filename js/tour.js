@@ -70,6 +70,7 @@ export function startTour() {
   state.onHash = () => { if (state && currentRoute() !== STEPS[state.i]?.route) endTour(); };
   addEventListener('hashchange', state.onHash);
   addEventListener('resize', place);
+  window.visualViewport?.addEventListener('resize', place);
   addEventListener('scroll', place, true);
   go(0);
 }
@@ -106,11 +107,10 @@ async function go(i) {
   state.el = el;
   // Home-page pieces fade in as they scroll into view; show this one now so the spotlight isn't empty.
   for (const r of [el.closest('.reveal'), ...el.querySelectorAll('.reveal')]) r?.classList.add('in');
-  // A far-away step is jumped to, not glided to: a smooth scroll across several screens of moving 3D is slow on a
-  // phone, and anything that interrupts it would leave the spotlight on a part of the page that is not on screen.
-  const r = el.getBoundingClientRect();
-  const far = r.bottom < -innerHeight || r.top > innerHeight * 2;
-  el.scrollIntoView({ block: 'center', behavior: far ? 'auto' : scrollBehavior() });
+  bring(el);
+  // On touch screens the jump is instant, so anything that shifts the layout just after it (a section fading in,
+  // a model finishing its load) is corrected here instead of leaving the spotlight half off the screen.
+  if (TOUCH) for (const ms of [150, 500]) setTimeout(() => { if (state && token === state.token) { bring(el); place(); } }, ms);
   // A long smooth scroll, or a card still sliding in, can move the element after the first placement.
   setTimeout(place, 900);
   setTimeout(place, 1600);
@@ -128,6 +128,42 @@ async function go(i) {
   root.querySelector('[data-next-step]').focus({ preventScroll: true });
 }
 
+// What can be seen right now. On phones the browser's own bars and the keyboard shrink this without changing
+// innerHeight, and a card placed by innerHeight could end up with its buttons under them.
+const viewSize = () => ({ vw: window.visualViewport?.width ?? innerWidth, vh: window.visualViewport?.height ?? innerHeight });
+
+// The box that scrolls an element: #app on the home page, the side panel or #app inside a concept.
+function scrollerOf(el) {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p;
+  }
+  return null;
+}
+
+// Bring a step's element to the middle of its scroller (or its top, when it is taller than the space there is).
+// The position is worked out and set directly: scrollIntoView also moves every other scrollable ancestor, the
+// page itself included, which on a phone can slide the whole site under the browser's bars. On touch screens,
+// and for a step several screens away, the move is instant: a long glide across moving 3D is slow on a phone,
+// and a glide that anything interrupts would leave the spotlight on a part of the page that is not on screen.
+function bring(el) {
+  const sc = scrollerOf(el);
+  if (!sc) return;
+  const r = el.getBoundingClientRect();
+  const box = sc.getBoundingClientRect();
+  const room = Math.min(box.height, viewSize().vh - Math.max(0, box.top));
+  // On a short screen a centred element leaves no room for the card above or below it, so a small element sits
+  // in the upper part instead and the card goes underneath.
+  const upper = room < 780 && r.height < room * 0.5;
+  const by = Math.round(r.height > room - 24 ? r.top - box.top - 12
+    : upper ? r.top - box.top - Math.max(72, room * 0.14)
+    : r.top - box.top - (room - r.height) / 2);
+  if (Math.abs(by) < 3) return;
+  const far = Math.abs(by) > room * 2;
+  if (TOUCH || far || scrollBehavior() === 'auto') sc.scrollTop += by;
+  else sc.scrollTo({ top: sc.scrollTop + by, behavior: 'smooth' });
+}
+
 // Spotlight around the element; the card goes below it, or above when there is more room there.
 function place() {
   // A detached element (its page was re-rendered) measures as 0×0 at the corner: don't move the spotlight to it.
@@ -137,13 +173,15 @@ function place() {
     const { root, el } = state;
     const pad = 8;
     const r = el.getBoundingClientRect();
-    const vw = innerWidth;
-    const vh = innerHeight;
+    const { vw, vh } = viewSize();
     const top = Math.max(6, r.top - pad);
     const left = Math.max(6, r.left - pad);
     const bottom = Math.min(vh - 6, r.bottom + pad);
     const right = Math.min(vw - 6, r.right + pad);
     Object.assign(root.querySelector('.gt-spot').style, { top: `${top}px`, left: `${left}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+    // The dimming is one flat layer with a hole cut in it for the spotlight (see .gt-block in style.css).
+    const [l, t, rt, b] = [left + 2, top + 2, right - 2, bottom - 2].map((v) => `${Math.round(v)}px`);
+    root.querySelector('.gt-block').style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l} ${t}, ${rt} ${t}, ${rt} ${b}, ${l} ${b}, ${l} ${t})`;
 
     const card = root.querySelector('.gt-card');
     const cw = card.offsetWidth;
@@ -173,6 +211,7 @@ export function endTour() {
   cancelAnimationFrame(state.raf);
   document.removeEventListener('keydown', onKey, true);
   removeEventListener('resize', place);
+  window.visualViewport?.removeEventListener('resize', place);
   removeEventListener('scroll', place, true);
   removeEventListener('hashchange', state.onHash);
   document.body.classList.remove('touring');
